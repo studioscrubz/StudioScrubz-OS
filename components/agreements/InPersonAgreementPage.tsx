@@ -4,7 +4,7 @@ import { monthlyWeekdayLabel } from "@/lib/scheduling/monthlyWeekdays";
 import { useEffect, useState } from "react";
 import { AgreementPricingBreakdown } from "@/components/agreements/AgreementPricingBreakdown";
 import { SignaturePad } from "@/components/agreements/SignaturePad";
-import { StudioScrubzLogo } from "@/components/branding/StudioScrubzLogo";
+import { DocumentBrandHeader, DocumentBrandFooter } from "@/components/branding/DocumentBrand";
 import { addonDisplayLabel, includedServiceDetails } from "@/lib/documents/customerServicePresentation";
 import { formatTime12Hour } from "@/lib/formatTime";
 import { serviceFrequencyLabel } from "@/lib/scheduling/frequency";
@@ -53,7 +53,7 @@ export function InPersonAgreementPage({ token }: { token: string }) {
       <div className="mx-auto flex max-w-4xl items-center justify-between gap-3"><div><p className="text-xs font-extrabold uppercase tracking-[.18em] text-[#9a7a17]">Secure in-person signing</p><p className="font-bold text-[#143d1a]">{agreement.agreement_number}</p></div><p className="text-right text-xs text-neutral-500">Witnessed by<br/><b>{agreement.in_person_witnessed_by_name}</b></p></div>
     </header>
     <article className="rounded-2xl border bg-white p-5 shadow-sm sm:p-8 print:border-0 print:p-0 print:shadow-none">
-      <header className="flex flex-col items-center gap-4 border-b-2 border-[#143d1a] pb-5 text-center sm:flex-row sm:text-left"><StudioScrubzLogo size={104} priority/><div><h1 className="text-3xl font-extrabold text-[#143d1a]">{agreement.business_name}</h1>{agreement.tagline && <p>{agreement.tagline}</p>}<p className="text-sm text-neutral-600">{[agreement.business_email, agreement.business_phone, agreement.website].filter(Boolean).join(" · ")}</p></div></header>
+      <DocumentBrandHeader><h1 className="text-3xl font-extrabold text-[#143d1a]">{agreement.business_name}</h1>{agreement.tagline && <p>{agreement.tagline}</p>}<p className="text-sm text-neutral-600">{[agreement.business_email, agreement.business_phone, agreement.website].filter(Boolean).join(" · ")}</p></DocumentBrandHeader>
       <h2 className="mt-6 text-2xl font-extrabold">Service Agreement</h2><p className="font-semibold">{agreement.agreement_number}</p>
       <div className="mt-6 grid gap-4 sm:grid-cols-2"><Detail label="Company / Client" value={agreement.client_name}/><Detail label="Property / Site" value={agreement.property_location}/><Detail label="Service" value={agreement.service_name}/><Detail label="Frequency" value={serviceFrequencyLabel(agreement.frequency)}/><Detail label="Service Days" value={schedule}/><Detail label="Service Time" value={formatTime12Hour(agreement.default_start_time)}/><Detail label="Start Date" value={agreement.start_date}/>{agreement.end_date && <Detail label="End Date" value={agreement.end_date}/>}<Detail label={billingLabel(agreement.billing_type)} value={money(agreement.billing_amount)}/><Detail label="Billing Type" value={agreement.billing_type}/></div>
       <Section label="Service Description" value={agreement.service_description}/>
@@ -78,7 +78,7 @@ export function InPersonAgreementPage({ token }: { token: string }) {
         <p className="mt-3 text-center text-xs text-neutral-500">This secure session expires {agreement.session_expires_at ? new Date(agreement.session_expires_at).toLocaleString() : "soon"}.</p>
       </section>}
       {signed && <div className="mt-6 print:hidden"><button className={secondary} onClick={() => window.print()}>Download / Print Signed Agreement</button></div>}
-    </article>
+    <DocumentBrandFooter /></article>
   </Shell>;
 }
 
