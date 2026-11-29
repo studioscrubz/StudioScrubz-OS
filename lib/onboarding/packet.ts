@@ -16,9 +16,9 @@ export function isPacketDocument(value: unknown): value is PacketDocument {
 
 export const packetSections = [
   { title: "Complete your secure forms", items: [
-    "Ask your hiring manager where to complete the federal W-4, California DE 4, I-9 Section 1, and payroll payment selection.",
+    "Open the blank federal W-4, California DE 4, Form I-9, and I-9 instructions attached to your New-Hire Packet email. Complete the W-4, DE 4, and Section 1 of Form I-9. If the attachments are missing, ask your hiring manager for a copy.",
     "Arrange I-9 document review with your hiring manager. Your employer or its authorized representative completes Section 2.",
-    "Use the secure process designated by management for tax forms, identity documents, Social Security numbers, and bank details.",
+    "Submit completed forms and choose direct deposit or a paper check through the secure process your hiring manager provides. Keep completed forms, identification, Social Security numbers, and bank details out of email replies.",
   ] },
   { title: "Review company policies", items: [
     "Review attendance and timekeeping, uniform and appearance, client privacy and access, incident and damage reporting, and workplace safety.",
