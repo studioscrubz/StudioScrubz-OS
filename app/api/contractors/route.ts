@@ -1,3 +1,4 @@
+import { isLjContractor } from "@/lib/email/ljDeliveryPolicy";
 import {contractorServiceScope,starbucksScope,type ContractorScopeCatalog} from "@/lib/contractors/scopeCatalog";
 import {contractorBookingFrequency} from "@/lib/contractors/bookingFrequency";
 import {bookingClientKind,bravaPayout} from "@/lib/contractors/bravaPayout";
@@ -1000,6 +1001,7 @@ export async function POST(request:Request){
    const {data:company,error:ce}=await db.from("contractor_companies")
     .select("contact_email,name").eq("id",opp.company_id).single();
    if(ce||!company?.contact_email)throw new ContractorAccessError("Contractor email is unavailable.",409);
+   if(isLjContractor(company.name,company.contact_email))throw new ContractorAccessError("Only invoice emails are enabled for LJ Facility Services.",409);
    const message=`Payment follow-up for invoice ${invoice.invoice_number}. Outstanding balance: ${outstanding.toFixed(2)}. Due date: ${invoice.due_date??"not specified"}. Please contact StudioScrubz Operations with payment questions.`;
    let sender;
    try{sender=await resolvePersonalEmailSenderById(ctx.userId,db);}
@@ -1142,7 +1144,7 @@ async function notify(ctx:ContractorContext,subject:string,message:string|((comp
  try{
   const db=ctx.admin;
   const {data:company}=await db.from("contractor_companies").select("name,contact_email,assigned_manager_id,client_id").eq("id",companyId).single();
-  if(!company)return;
+  if(!company||(to==="contractor"&&isLjContractor(company.name,company.contact_email)))return;
   let recipient=company.contact_email as string;
   if(to==="internal"){
    const {data:manager}=company.assigned_manager_id?await db.from("user_profiles").select("email").eq("id",company.assigned_manager_id).maybeSingle():{data:null};

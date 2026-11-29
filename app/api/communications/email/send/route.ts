@@ -100,7 +100,7 @@ export async function POST(request: Request) {
     if (communication.status === "Sent" || communication.provider_message_id) throw new UnconfirmedProviderStateError("This communication is marked Sent, but no matching durable Resend acceptance receipt exists. It was not sent again.");
 
     const content = renderEmail(messageBody);
-    const sent = await sendResendEmail({ recipientEmail, subject, ...content, ...sender, idempotencyKey: eventKey, attachments });
+    const sent = await sendResendEmail({ recipientEmail, subject, ...content, ...sender, idempotencyKey: eventKey, attachments, invoiceDelivery: communicationType === "Invoice" && Boolean(links.invoiceId) });
     providerMessageId = confirmedProviderMessageId(sent.id);
     await persistProviderSubmission(admin, communicationId, eventKey, providerMessageId);
     const finalized = await finalize(admin, communicationId, providerMessageId, null);
