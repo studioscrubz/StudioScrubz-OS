@@ -67,6 +67,8 @@ export default function BackgroundScreeningPage(){
    setEmployeeId(fromUrl&&employees.some(e=>e.id===fromUrl)?fromUrl:employees[0].id);
  },[employees,employeeId]);
  const record=records.find(r=>r.employee_id===employeeId);
+ const provider=record?.provider??"Backgrounds Online";
+ const portal=provider==="Checkr"?"https://dashboard.checkr.com/":"https://clients.backgroundsonline.com/login";
  const status:Status=record?.status??"not_started";
  const worker=employees.find(e=>e.id===employeeId);
  const count=useMemo(()=>({
@@ -120,11 +122,11 @@ export default function BackgroundScreeningPage(){
      <div className="rounded-lg bg-neutral-50 p-4 space-y-2">
       <p className="font-semibold">{worker.first_name} {worker.last_name}</p>
       <p className="text-sm">Current status: <strong>{names[status]}</strong></p>
-      <p className="text-xs text-neutral-600">Provider: {record?.provider??"Checkr (proposed)"} • Status updated: {record?.updated_at?new Date(record.updated_at).toLocaleString():"Not started"}</p>
+      <p className="text-xs text-neutral-600">Provider: {provider} • Status updated: {record?.updated_at?new Date(record.updated_at).toLocaleString():"Not started"}</p>
       <p className="text-xs">Screening clearance: <strong>{status==="cleared"?"Cleared":"Not cleared"}</strong></p>
      </div>
      <p className="text-sm text-neutral-700">For consent and background reports, use your authorized provider's secure dashboard. Never enter SSNs, criminal findings, or full screening reports into StudioScrubz OS.</p>
-     <a href="https://dashboard.checkr.com/" target="_blank" rel="noopener noreferrer" className="inline-block rounded-lg border px-4 py-2 text-sm font-semibold text-green-800">Open Checkr dashboard ↗</a>
+     <a href={portal} target="_blank" rel="noopener noreferrer" className="inline-block rounded-lg border px-4 py-2 text-sm font-semibold text-green-800">Open {provider} dashboard ↗</a>
      <div className="border-t pt-4 space-y-3">
       <h2 className="font-bold">Record next screening step</h2>
       {next[status].length?<>
@@ -137,7 +139,7 @@ export default function BackgroundScreeningPage(){
          <input className="mt-1 block w-full rounded-lg border p-3" value={reference} maxLength={300} onChange={e=>setReference(e.target.value)} placeholder="Secure provider reference or notice receipt ID — no report details"/>
         </label>
         {target==="authorized"&&<p className="text-xs text-amber-800">Record authorization only after receiving verifiable written consent from the candidate.</p>}
-        {target==="invited"&&<p className="text-xs text-amber-800">First send the provider invitation from Checkr. This action only records that it was sent; it does not email the candidate.</p>}
+        {target==="invited"&&<p className="text-xs text-amber-800">First send the provider invitation from {provider}. This action only records that it was sent; it does not email the candidate.</p>}
         {target==="cleared"&&<label className="flex items-start gap-2 text-sm">
           <input type="checkbox" checked={confirmReview} onChange={e=>setConfirmReview(e.target.checked)}/>
           I confirm I personally reviewed the results and all applicable individualized review and notice steps are complete.
