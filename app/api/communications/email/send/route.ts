@@ -52,6 +52,12 @@ export async function POST(request: Request) {
     const metadata = metadataObject(body.metadata);
     const { files: attachments, manifest } = parseEmailAttachments(body.attachments);
 
+    const invoicePdfId = communicationType === "Invoice" && manifest.some(file => file.contentType === "application/pdf")
+      ? links.invoiceId : null;
+    if (invoicePdfId && !hasPermission(profile, "invoices.send")) {
+      return Response.json({ error: "You do not have permission to send invoices." }, { status: 403 });
+    }
+
     admin = createSupabaseAdminClient();
     await validateLinks(admin, links);
     const sender = await resolvePersonalEmailSender(profile, admin);
@@ -88,6 +94,7 @@ export async function POST(request: Request) {
       providerMessageId = recoveredSubmission.provider_message_id;
       if (communication.status === "Sent" && communication.provider_message_id?.trim() !== providerMessageId) throw new UnconfirmedProviderStateError("The saved communication does not match its durable Resend acceptance receipt.");
       const finalized = await finalize(admin, communicationId, providerMessageId, null);
+      if (invoicePdfId) await recordInvoicePdfSent(admin, invoicePdfId, communication.sent_at ?? finalized.sent_at);
       return acceptedResponse(finalized, providerMessageId, { recovered: true, duplicate: communication.status === "Sent" });
     }
     if (communication.status === "Sent" || communication.provider_message_id) throw new UnconfirmedProviderStateError("This communication is marked Sent, but no matching durable Resend acceptance receipt exists. It was not sent again.");
@@ -97,6 +104,7 @@ export async function POST(request: Request) {
     providerMessageId = confirmedProviderMessageId(sent.id);
     await persistProviderSubmission(admin, communicationId, eventKey, providerMessageId);
     const finalized = await finalize(admin, communicationId, providerMessageId, null);
+    if (invoicePdfId) await recordInvoicePdfSent(admin, invoicePdfId, finalized.sent_at);
     return acceptedResponse(finalized, providerMessageId);
   } catch (cause) {
     if (cause instanceof PersonalEmailSetupError) return Response.json({ error: cause.message }, { status: cause.status });
@@ -149,6 +157,19 @@ async function finalize(admin: Admin, id: string, providerMessageId: string | nu
   }).eq("id", id).select("*").single();
   if (error || !data) throw new DeliveryFinalizationError(error);
   return data as ClientCommunication;
+}
+
+async function recordInvoicePdfSent(admin: Admin, invoiceId: string, sentAt: string | null) {
+  if (!sentAt) throw new Error("The invoice email has no recorded send time.");
+  const { error: statusError } = await admin.from("invoices").update({ status: "Sent", sent_at: sentAt })
+    .eq("id", invoiceId).is("archived_at", null).in("status", ["Draft", "Open"]);
+  if (statusError) throw new DeliveryFinalizationError(statusError);
+
+  // Keep financial statuses, including ones recorded while the email was in flight.
+  const { error: timestampError } = await admin.from("invoices").update({ sent_at: sentAt })
+    .eq("id", invoiceId).is("archived_at", null).is("sent_at", null)
+    .in("status", ["Sent", "Past Due", "Partially Paid", "Paid"]);
+  if (timestampError) throw new DeliveryFinalizationError(timestampError);
 }
 
 type ProviderSubmission = { communication_id: string; event_key: string; provider: string; provider_message_id: string };
