@@ -1,5 +1,5 @@
 "use client";
-import { useEffect,useMemo,useState } from "react";
+import { useEffect,useMemo,useRef,useState } from "react";
 import Link from "next/link";
 import { invoiceDepositCents } from "@/lib/invoiceDeposit";
 import { archiveInvoice,cancelInvoice,ensureInvoicePublicAccess,getInvoiceById,getInvoiceList,markPastDueInvoices,previewInvoiceAmounts,saveInvoice,sendInvoice } from "@/lib/services/invoices";
@@ -55,6 +55,7 @@ function EmailPdfModal({invoice,close,sent}:{invoice:InvoiceWithRelations;close:
  const [body,setBody]=useState(`Hello,\n\nAttached is the StudioScrubz PDF invoice for the completed cleaning service.\n\nInvoice: ${invoice.invoice_number}\n${jobDetails?"Job / Location / Service: "+jobDetails+"\n":""}Invoice total: ${invoice.total.toFixed(2)}\nBalance due: ${invoice.balance_due.toFixed(2)}\n\nPlease let us know if any additional documentation is needed.\n\nThank you,\nStudioScrubz\nNo mess. No stress.`);
  const [busy,setBusy]=useState(false);
  const [error,setError]=useState("");
+ const requestRef=useRef<{contentKey:string;id:string}|null>(null);
  const [previewOpen,setPreviewOpen]=useState(false);
  const [previewUrl,setPreviewUrl]=useState<string|null>(null);
  // Generate the attachment once so the preview and email contain identical PDF bytes.
@@ -79,8 +80,10 @@ function EmailPdfModal({invoice,close,sent}:{invoice:InvoiceWithRelations;close:
    let binary="";for(let i=0;i<pdf.length;i+=32768)binary+=String.fromCharCode(...pdf.slice(i,i+32768));
    const content=btoa(binary);
    const filename=invoice.invoice_number.replace(/[^A-Za-z0-9._-]/g,"_")+".pdf";
+   const contentKey=JSON.stringify([recipient.trim(),subject,body]);
+   if(requestRef.current?.contentKey!==contentKey)requestRef.current={contentKey,id:crypto.randomUUID()};
    await sendCommunicationsEmail({
-    requestId:crypto.randomUUID(),recipientEmail:recipient.trim(),subject,messageBody:body,communicationType:"Invoice",
+    requestId:requestRef.current.id,recipientEmail:recipient.trim(),subject,messageBody:body,communicationType:"Invoice",
     invoiceId:invoice.id,clientId:invoice.client_id,propertyId:invoice.property_id,
     attachments:[{filename,content,contentType:"application/pdf"}],
    });
