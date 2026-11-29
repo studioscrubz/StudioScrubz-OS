@@ -1,4 +1,6 @@
 import "server-only";
+import {readFile} from "node:fs/promises";
+import {join} from "node:path";
 import {randomUUID} from "node:crypto";
 import {sendResendEmail} from "@/lib/email/resend";
 import {ONBOARDING_FOLLOW_UP,ONBOARDING_STEPS,onboardingStepsComplete} from "@/lib/onboarding/steps";
@@ -155,6 +157,12 @@ export async function POST(req:Request){
       .select("status").eq("employee_id",caseRow.employee_id).maybeSingle();
     if(se)throw se;
     if(screening?.status!=="cleared")throw new OnboardingError("Background screening clearance is required before sending the onboarding invitation.");
+    const attachmentFiles=["fw4.pdf","de4.pdf","i-9.pdf","i-9instr.pdf"];
+    const attachments=await Promise.all(attachmentFiles.map(async filename=>({
+      filename,
+      content:(await readFile(join(process.cwd(),"assets/email/new-hire",filename))).toString("base64"),
+      contentType:"application/pdf",
+    })));
     const token=newInviteToken();
     const {error:updateError}=await admin.from("employee_onboarding_cases").update({
        invite_token_hash:hashToken(token),invite_expires_at:new Date(Date.now()+7*86400000).toISOString(),
@@ -165,10 +173,11 @@ export async function POST(req:Request){
     const sent=await sendResendEmail({
       recipientEmail:caseRow.candidate_email,
       subject:"StudioScrubz — Your new-hire packet",
-      text:`Welcome to StudioScrubz!\n\nOpen your private new-hire packet (expires in 7 days):\n${url}\n\nFor security, I-9, tax forms and bank details must be completed through the secure process designated by management; do not email these documents.\n\nIf you weren't expecting this invitation, contact StudioScrubz.`,
-      html:`<p>Welcome to StudioScrubz!</p><p>Your private onboarding link expires in 7 days:</p><p><a href="${url}">Open your new-hire packet</a></p><p>Do not email tax, banking, or identification documents.</p>`,
+      text:`Welcome to StudioScrubz!\n\nOpen your private new-hire packet (expires in 7 days):\n${url}\n\nThe blank W-4, California DE 4, I-9 and I-9 instructions are attached. Use the secure process designated by management to submit completed forms and payroll details. Do not reply with completed forms, identification, or banking information.\n\nIf you weren't expecting this invitation, contact StudioScrubz.`,
+      html:`<p>Welcome to StudioScrubz!</p><p>Your private onboarding link expires in 7 days:</p><p><a href="${url}">Open your new-hire packet</a></p><p>The blank W-4, California DE 4, I-9 and I-9 instructions are attached. Use the secure process designated by management to submit completed forms and payroll details. Do not reply with completed forms, identification, or banking information.</p>`,
       idempotencyKey:"employee-onboarding-"+caseId+"-"+hashToken(token).slice(0,18),
       replyTo:null,
+      attachments,
     });
     const {error:stampError}=await admin.from("employee_onboarding_cases")
       .update({invite_sent_at:new Date().toISOString(),status:"invited"}).eq("id",caseId);
