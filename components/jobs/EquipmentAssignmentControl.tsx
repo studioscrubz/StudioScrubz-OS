@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import {
-  confirmEquipmentResponsibility,
   getEquipmentConfirmation,
   getJobEquipmentResponsibility,
   setJobEquipmentResponsibility,
@@ -64,17 +63,6 @@ export function EquipmentAssignmentControl({ jobId, crewLeadId, employeeId, tech
       setError(cause instanceof Error ? cause.message : "Could not assign equipment responsibility.");
     } finally { setSaving(false); }
   }
-  async function confirm() {
-    setSaving(true); setError(null); setNotice(null);
-    try {
-      await confirmEquipmentResponsibility(jobId);
-      setConfirmed(true);
-      setNotice("Crew Lead equipment responsibility confirmed.");
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Equipment confirmation failed.");
-    } finally { setSaving(false); }
-  }
-
   return <section id={`equipment-responsibility-${jobId}`} className="rounded-lg border border-[#143d1a]/20 bg-[#f6f8f5] px-3 py-2">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <h3 className="text-sm font-extrabold text-[#143d1a]">Equipment &amp; Supplies Responsibility</h3>
@@ -83,11 +71,11 @@ export function EquipmentAssignmentControl({ jobId, crewLeadId, employeeId, tech
     <p className="mt-1 text-xs text-neutral-700">Responsible: <strong>{techs.find(tech => tech.employee_id === crewLeadId)?.display_name || "Assigned Crew Lead"} (you)</strong></p>
     {loading ? <p className="mt-2 text-xs">Loading…</p> : <div className="mt-2 flex flex-wrap gap-2">
       {!assignedToLead && !disabled && <button type="button" disabled={saving} className="rounded-lg bg-[#143d1a] px-3 py-1.5 text-xs font-bold text-white disabled:opacity-50" onClick={() => void assignToLead()}>{saving ? "Saving…" : "Accept Equipment Responsibility"}</button>}
-      {assignedToLead && !disabled && <button type="button" disabled={saving || confirmed} className="rounded-lg border border-[#143d1a] px-3 py-1.5 text-xs font-bold text-[#143d1a] disabled:opacity-50" onClick={() => void confirm()}>{confirmed ? "Responsibility Confirmed" : saving ? "Confirming…" : "Confirm Responsibility"}</button>}
       {!assignedToLead && disabled && <p className="text-xs text-amber-800">Crew Lead responsibility must be reconciled before the job starts.</p>}
     </div>}
     {notice && <p role="status" className="mt-2 text-xs font-bold text-[#143d1a]">{notice}</p>}
-    {!loading && assignedToLead && <EquipmentReadinessChecklist key={jobId} jobId={jobId} disabled={disabled || saving} onBegin={() => setError(null)} onConfirmed={() => setConfirmed(true)} />}
+    {confirmed && <p className="text-xs font-semibold text-[#143d1a]">Responsibility confirmed</p>}
+    {!loading && assignedToLead && <EquipmentReadinessChecklist key={jobId} jobId={jobId} disabled={disabled || saving} onBegin={() => setError(null)} onEnded={() => setConfirmed(false)} onConfirmed={() => setConfirmed(true)} />}
     {error && <p role="alert" className="mt-2 text-xs font-bold text-red-700">{error}</p>}
   </section>;
 }
