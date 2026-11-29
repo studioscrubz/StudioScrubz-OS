@@ -8,7 +8,7 @@ type Case={id:string;employee_id:string;application_id:string|null;candidate_ema
 type Step={case_id:string;code:string;completed_at:string|null;completed_by:string|null};
 type Employee={id:string;first_name:string;last_name:string;email:string|null;department:string;employment_type:string|null;employment_status:string};
 type Application={id:string;full_name:string;email:string;status:string};
-type Data={cases:Case[];steps:Step[];followUp:Step[];employees:Employee[];selectedApplications:Application[];screenings:{employee_id:string;status:string}[]};
+type Data={cases:Case[];steps:Step[];followUp:Step[];employees:Employee[];selectedApplications:Application[];screenings:{employee_id:string;status:string;conditional_offer_at:string|null}[]};
 const statuses:Record<string,string>={draft:"Not invited",invited:"Invitation sent",in_progress:"In progress",ready_for_review:"Review needed",completed:"Ready for assignment",canceled:"Canceled"};
 
 export default function EmployeeOnboarding(){
@@ -145,10 +145,37 @@ export default function EmployeeOnboarding(){
      <h3 className="font-bold text-[#143d1a]">{person?.first_name} {person?.last_name}</h3>
      <p className="text-sm">Position: {selected.position} · ${selected.hourly_rate}/hour · {selected.status==="invited"&&!selected.invite_sent_at?"Invitation delivery not confirmed":(statuses[selected.status]??selected.status)}</p>
      <p className="text-sm">Candidate orientation: {selected.candidate_ack_at?"Acknowledged":"Pending"}</p>
+     <p className="text-sm">Conditional offer: {data?.screenings.some(s=>s.employee_id===selected.employee_id&&s.conditional_offer_at)?"Issued":"Pending"}</p>
      <p className="text-sm">Background Screening: <strong>{eligible?"Cleared":"Not cleared"}</strong></p>
      <p className="text-sm">First-shift requirements verified: <strong>{done}/{ONBOARDING_STEPS.length}</strong></p>
      <a className="text-sm font-semibold text-[#143d1a] underline" href={`/employees/background-screening?employee=${encodeURIComponent(selected.employee_id)}`}>View Background Screening</a>
     </div>
+    {selected.status==="draft"&&(!data?.screenings.some(screening=>screening.employee_id===selected.employee_id&&screening.status!=="not_started"))&&
+     <details className="rounded-lg border p-4">
+      <summary className="cursor-pointer font-bold">Send Conditional Offer</summary>
+      <form key={selected.id} className="mt-3 space-y-3" onSubmit={async event=>{
+       event.preventDefault();
+       const form=event.currentTarget;
+       const payload=new FormData(form);
+       payload.set("caseId",selected.id);
+       setBusy(true);setError("");setNotice("");
+       try{
+        const response=await fetch("/api/employees/onboarding/offer",{method:"POST",body:payload});
+        const result=await response.json();
+        if(!response.ok)throw new Error(result.error||"Could not send the offer.");
+        form.reset();
+        setNotice("Conditional offer sent. Wait for the candidate to return the signed offer before starting screening.");
+        await refresh();
+       }catch(cause){setError(cause instanceof Error?cause.message:"Could not send the offer.");}
+       finally{setBusy(false);}
+      }}>
+       <p className="text-sm">The offer will be emailed to <strong>{selected.candidate_email}</strong>. Verify the recipient and upload the completed candidate-specific offer PDF.</p>
+       <label className="block text-sm font-semibold">Conditional offer PDF (up to 4 MB)
+        <input type="file" name="file" accept="application/pdf,.pdf" required disabled={busy} className="block" />
+       </label>
+       <button type="submit" disabled={busy} className="rounded-lg bg-[#143d1a] px-4 py-2 font-bold text-white disabled:opacity-40">Send Conditional Offer</button>
+      </form>
+     </details>}
     <PacketControls key={selected.id} caseId={selected.id} position={selected.position} hourlyRate={selected.hourly_rate} canEdit={selected.status==="draft"&&!selected.invite_sent_at} />
     <button disabled={busy||!eligible||selected.status==="completed"||selected.status==="canceled"} className="rounded-lg border border-green-800 px-4 py-2 text-sm font-semibold text-green-900 disabled:opacity-40" onClick={()=>void execute({action:"invite",caseId:selected.id},"New-hire packet link submitted by email. Link expires in seven days.")}>{selected.invite_sent_at ? "Resend New-Hire Packet" : "Send New-Hire Packet"}</button>
     {!eligible&&<p className="text-sm text-amber-800">An invitation can be sent after background screening clearance. The packet includes the position overview, documents you add, and instructions for secure paperwork.</p>}
