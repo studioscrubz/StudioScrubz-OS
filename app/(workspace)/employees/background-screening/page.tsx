@@ -71,6 +71,28 @@ export default function BackgroundScreeningPage(){
  const portal=provider==="Checkr"?"https://dashboard.checkr.com/":"https://clients.backgroundsonline.com/login";
  const status:Status=record?.status??"not_started";
  const worker=employees.find(e=>e.id===employeeId);
+ const [copiedInviteField,setCopiedInviteField]=useState("");
+ const inviteSubject="StudioScrubz Background Check";
+ const inviteMessage=`Hi ${worker?.first_name||"[First Name]"},
+
+Thank you for accepting your conditional offer with StudioScrubz! Please use the secure link in this email to enter your information and authorize your background check through Backgrounds Online.
+
+Please submit your personal information through the secure link. If you have trouble opening it, let us know. Once your screening is complete and cleared, we’ll send your new-hire packet and next steps.
+
+Thank you,
+HR Department
+StudioScrubz
+hr@studioscrubz.com`;
+
+ async function copyInvite(field:string,value:string){
+  try{
+   await navigator.clipboard.writeText(value);
+   setCopiedInviteField(field+" copied.");
+  }catch{
+   setCopiedInviteField("Copy unavailable. Select and copy the text manually.");
+  }
+ }
+
  const count=useMemo(()=>({
   pending:records.filter(r=>["authorization_pending","conditional_offer_issued"].includes(r.status)).length,
   progress:records.filter(r=>["invited","in_progress"].includes(r.status)).length,
@@ -127,6 +149,18 @@ export default function BackgroundScreeningPage(){
      </div>
      <p className="text-sm text-neutral-700">For consent and background reports, use your authorized provider's secure dashboard. Never enter SSNs, criminal findings, or full screening reports into StudioScrubz OS.</p>
      <a href={portal} target="_blank" rel="noopener noreferrer" className="inline-block rounded-lg border px-4 py-2 text-sm font-semibold text-green-800">Open {provider} dashboard ↗</a>
+     {provider==="Backgrounds Online"&&<details className="rounded-lg border p-4">
+      <summary className="cursor-pointer font-semibold">Background Check Invite Message</summary>
+      <div className="mt-3 space-y-3">
+       <p className="text-sm">Paste these into Backgrounds Online after the candidate accepts the conditional offer. Backgrounds Online adds the secure link and sends the email.</p>
+       <label className="block text-sm font-semibold">Subject<input className="mt-1 block w-full rounded border p-2" readOnly value={inviteSubject}/></label>
+       <button type="button" className="rounded border px-3 py-2 text-sm" onClick={()=>void copyInvite("Subject",inviteSubject)}>Copy Subject</button>
+       <label className="block text-sm font-semibold">Message<textarea className="mt-1 block w-full rounded border p-2" readOnly rows={11} value={inviteMessage}/></label>
+       <button type="button" className="rounded border px-3 py-2 text-sm" onClick={()=>void copyInvite("Message",inviteMessage)}>Copy Message</button>
+       <p role="status" className="text-sm text-green-900">{copiedInviteField}</p>
+      </div>
+     </details>}
+
      <div className="border-t pt-4 space-y-3">
       <h2 className="font-bold">Record next screening step</h2>
       {next[status].length?<>
