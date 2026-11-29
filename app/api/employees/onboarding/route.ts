@@ -20,7 +20,7 @@ async function load(admin:Admin){
   admin.from("employee_onboarding_steps").select("case_id,code,completed_at,completed_by"),
   admin.from("employees").select("id,first_name,last_name,email,department,employment_type,employment_status,archived_at").is("archived_at",null).order("last_name"),
   admin.from("job_applications").select("id,full_name,email,phone,status,opening_identifier").eq("status","Selected").eq("opening_identifier","scrub-tech").limit(100),
-  admin.from("employee_background_screenings").select("employee_id,status"),
+  admin.from("employee_background_screenings").select("employee_id,status,conditional_offer_at"),
   admin.from("employee_onboarding_follow_up").select("case_id,code,completed_at,completed_by")
  ]);
  if(ce||se||ee||ae||be||fe)throw ce||se||ee||ae||be||fe;
