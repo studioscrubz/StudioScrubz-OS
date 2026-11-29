@@ -1,3 +1,4 @@
+import { isLjContractor } from "@/lib/email/ljDeliveryPolicy";
 import "server-only";
 import {createSupabaseAdminClient} from "@/lib/supabase/admin";
 import {sendResendEmail} from "@/lib/email/resend";
@@ -73,7 +74,7 @@ export async function GET(request:Request){
    const daysLate=daysBetween(inv.due_date,today);
    if(daysLate<1)continue;
    const week=Math.floor((daysLate-1)/7);
-   events.push({
+   if(!isLjContractor(company.name,company.contact_email))events.push({
     key:`overdue:${inv.id}:${week}`,companyId:company.id,opportunityId:opp.id,invoiceId:inv.id,
     email:company.contact_email,type:"Contractor Overdue Invoice",
     subject:`StudioScrubz payment reminder — ${inv.invoice_number}`,

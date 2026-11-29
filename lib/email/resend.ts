@@ -1,17 +1,22 @@
 import "server-only";
+import { isLjRecipient, ljAccountingEmail } from "@/lib/email/ljDeliveryPolicy";
 import { resolveEmailSenderProfile } from "@/lib/email/senderProfiles";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { escapeEmailHtml, renderStudioScrubzEmail, type EmailBrandContact } from "@/lib/email/studioScrubzTemplate";
 const PROVIDER_SAFETY_DEFAULT = resolveEmailSenderProfile("systemNotification");
 export async function sendWithResend(input: { recipientEmail: string; subject: string; messageBody: string; publicUrl: string; documentType: "Estimate" | "Proposal" | "Service Agreement" | "Invoice"; idempotencyKey: string; from: string; replyTo: string | null; signature?: string }) {
   const label = input.documentType === "Service Agreement" ? "Review & Sign Agreement" : `View ${input.documentType}`;
-  return sendResendEmail({ ...input,
+  return sendResendEmail({ ...input, invoiceDelivery: input.documentType === "Invoice",
     text: `${input.messageBody}\n\n${label}:\n${input.publicUrl}`,
     html: `<div style="white-space:pre-line">${escapeEmailHtml(input.messageBody)}</div><a href="${escapeEmailHtml(input.publicUrl)}" style="display:inline-block;margin-top:22px;background:#143D1A;color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:8px;font-weight:bold">${escapeEmailHtml(label)}</a><p style="margin-top:20px;font-size:12px;color:#6b7280;word-break:break-all">${escapeEmailHtml(input.publicUrl)}</p>`,
   });
 }
 
-export async function sendResendEmail(input: { recipientEmail: string; subject: string; text: string; html: string; idempotencyKey: string; replyTo: string | null; from?: string; signature?: string; attachments?: Array<{ filename: string; content: string; contentType?: string }> }) {
+export async function sendResendEmail(input: { recipientEmail: string; subject: string; text: string; html: string; idempotencyKey: string; replyTo: string | null; from?: string; signature?: string; invoiceDelivery?: boolean; attachments?: Array<{ filename: string; content: string; contentType?: string }> }) {
+  if (isLjRecipient(input.recipientEmail) &&
+      (!input.invoiceDelivery || input.recipientEmail.trim().toLowerCase() !== ljAccountingEmail)) {
+    throw new Error("Only invoice emails to LJ Facility Services accounting are enabled.");
+  }
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey) throw new Error("RESEND_API_KEY is not configured.");
   const signature = input.signature?.trim();
