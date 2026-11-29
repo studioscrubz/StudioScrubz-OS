@@ -4,7 +4,7 @@ import { inventoryAction } from "@/lib/services/inventory";
 import { confirmEquipmentResponsibility } from "@/lib/services/equipmentAccountability";
 type Requirement = { key: string; name: string; minimum: number; target: number; threshold: number | null; unit: string; version: string };
 type Result = { key: string; status: string; quantity: number; notes: string };
-export function EquipmentReadinessChecklist({ jobId, disabled = false, onConfirmed }: { jobId: string; disabled?: boolean; onConfirmed?: () => void }) {
+export function EquipmentReadinessChecklist({ jobId, disabled = false, onBegin, onConfirmed }: { jobId: string; disabled?: boolean; onBegin?: () => void; onConfirmed?: () => void }) {
   const [requirements, setRequirements] = useState<Requirement[] | null>(null);
   const [results, setResults] = useState<Result[]>([]);
   const [key, setKey] = useState("");
@@ -12,6 +12,7 @@ export function EquipmentReadinessChecklist({ jobId, disabled = false, onConfirm
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   async function load() {
+    onBegin?.();
     setBusy(true); setError(null);
     try { await inventoryAction("inventory_begin_preparation", { p_job: jobId }); const rows = await inventoryAction<Requirement[]>("inventory_job_requirements", { p_job: jobId }); setRequirements(rows); setResults(rows.map(row => ({ key: row.key, status: "", quantity: 0, notes: "" }))); setKey(crypto.randomUUID()); }
     catch (e) { setError(e instanceof Error ? e.message : "Checklist could not be loaded"); } finally { setBusy(false); }
