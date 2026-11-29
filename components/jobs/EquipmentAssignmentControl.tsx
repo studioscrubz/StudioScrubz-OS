@@ -87,7 +87,7 @@ export function EquipmentAssignmentControl({ jobId, crewLeadId, employeeId, tech
       {!assignedToLead && disabled && <p className="text-xs text-amber-800">Crew Lead responsibility must be reconciled before the job starts.</p>}
     </div>}
     {notice && <p role="status" className="mt-2 text-xs font-bold text-[#143d1a]">{notice}</p>}
-    {!loading && assignedToLead && <EquipmentReadinessChecklist key={jobId} jobId={jobId} disabled={disabled || saving} onConfirmed={() => setConfirmed(true)} />}
+    {!loading && assignedToLead && <EquipmentReadinessChecklist key={jobId} jobId={jobId} disabled={disabled || saving} onBegin={() => setError(null)} onConfirmed={() => setConfirmed(true)} />}
     {error && <p role="alert" className="mt-2 text-xs font-bold text-red-700">{error}</p>}
   </section>;
 }
