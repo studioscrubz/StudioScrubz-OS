@@ -164,9 +164,9 @@ export async function POST(req:Request){
     const url="https://app.studioscrubz.com/onboarding/invite/"+encodeURIComponent(token);
     const sent=await sendResendEmail({
       recipientEmail:caseRow.candidate_email,
-      subject:"StudioScrubz — Complete your new-hire orientation",
-      text:`Welcome to StudioScrubz!\n\nUse your private onboarding link (expires in 7 days):\n${url}\n\nFor security, I-9, tax forms and bank details must be completed through the secure process designated by management; do not email these documents.\n\nIf you weren't expecting this invitation, contact StudioScrubz.`,
-      html:`<p>Welcome to StudioScrubz!</p><p>Your private onboarding link expires in 7 days:</p><p><a href="${url}">Open onboarding instructions</a></p><p>Do not email tax, banking, or identification documents.</p>`,
+      subject:"StudioScrubz — Your new-hire packet",
+      text:`Welcome to StudioScrubz!\n\nOpen your private new-hire packet (expires in 7 days):\n${url}\n\nFor security, I-9, tax forms and bank details must be completed through the secure process designated by management; do not email these documents.\n\nIf you weren't expecting this invitation, contact StudioScrubz.`,
+      html:`<p>Welcome to StudioScrubz!</p><p>Your private onboarding link expires in 7 days:</p><p><a href="${url}">Open your new-hire packet</a></p><p>Do not email tax, banking, or identification documents.</p>`,
       idempotencyKey:"employee-onboarding-"+caseId+"-"+hashToken(token).slice(0,18),
       replyTo:null,
     });

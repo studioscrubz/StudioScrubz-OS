@@ -2,6 +2,8 @@
 import {useCallback,useEffect,useMemo,useState} from "react";
 import {ONBOARDING_FOLLOW_UP,ONBOARDING_STEPS} from "@/lib/onboarding/steps";
 
+import { PacketControls } from "@/components/onboarding/PacketControls";
+
 type Case={id:string;employee_id:string;application_id:string|null;candidate_email:string;position:string;hourly_rate:number;status:string;invite_sent_at:string|null;candidate_ack_at:string|null;approved_at:string|null;start_date:string|null;created_at:string};
 type Step={case_id:string;code:string;completed_at:string|null;completed_by:string|null};
 type Employee={id:string;first_name:string;last_name:string;email:string|null;department:string;employment_type:string|null;employment_status:string};
@@ -147,8 +149,9 @@ export default function EmployeeOnboarding(){
      <p className="text-sm">First-shift requirements verified: <strong>{done}/{ONBOARDING_STEPS.length}</strong></p>
      <a className="text-sm font-semibold text-[#143d1a] underline" href={`/employees/background-screening?employee=${encodeURIComponent(selected.employee_id)}`}>View Background Screening</a>
     </div>
-    <button disabled={busy||!eligible||selected.status==="completed"||selected.status==="canceled"} className="rounded-lg border border-green-800 px-4 py-2 text-sm font-semibold text-green-900 disabled:opacity-40" onClick={()=>void execute({action:"invite",caseId:selected.id},"Onboarding invitation submitted by email. Link expires in seven days.")}>Send / resend onboarding invitation</button>
-    {!eligible&&<p className="text-sm text-amber-800">An invitation can be sent after background screening clearance. The candidate will review the position overview; complete legally required paperwork through secure, separate channels.</p>}
+    <PacketControls key={selected.id} caseId={selected.id} position={selected.position} hourlyRate={selected.hourly_rate} canEdit={selected.status==="draft"&&!selected.invite_sent_at} />
+    <button disabled={busy||!eligible||selected.status==="completed"||selected.status==="canceled"} className="rounded-lg border border-green-800 px-4 py-2 text-sm font-semibold text-green-900 disabled:opacity-40" onClick={()=>void execute({action:"invite",caseId:selected.id},"New-hire packet link submitted by email. Link expires in seven days.")}>{selected.invite_sent_at ? "Resend New-Hire Packet" : "Send New-Hire Packet"}</button>
+    {!eligible&&<p className="text-sm text-amber-800">An invitation can be sent after background screening clearance. The packet includes the position overview, documents you add, and instructions for secure paperwork.</p>}
     <div className="space-y-3 border-t pt-4">
      <h3 className="font-bold">First-shift readiness checklist</h3>
      <p className="text-xs text-neutral-600">Check an item only after completing or verifying the actual requirement. Sensitive documents stay in authorized payroll/I-9 systems. Keep supporting references generic, not private form contents.</p>

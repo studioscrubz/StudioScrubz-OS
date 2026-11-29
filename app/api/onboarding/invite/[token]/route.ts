@@ -1,6 +1,7 @@
 import "server-only";
 import {createSupabaseAdminClient} from "@/lib/supabase/admin";
 import {hashToken,OnboardingError,responseError,noStore} from "@/lib/onboarding/server";
+import {isPacketDocument,packetBucket,packetDocumentKeys} from "@/lib/onboarding/packet";
 function tokenValue(token:string){
  if(!/^[A-Za-z0-9_-]{40,60}$/.test(token))throw new OnboardingError("Invalid invitation.",404);
  return hashToken(token);
@@ -16,12 +17,22 @@ async function lookup(token:string){
     throw new OnboardingError("This onboarding invitation has expired or is unavailable. Contact the hiring team.",410);
  return {admin,caseRow:data};
 }
-export async function GET(_request:Request,{params}:{params:Promise<{token:string}>}){
+export async function GET(request:Request,{params}:{params:Promise<{token:string}>}){
  try{
   const {token}=await params;
-  const {caseRow}=await lookup(token);
+  const {admin,caseRow}=await lookup(token);
+  const document=new URL(request.url).searchParams.get("document");
+  if(document!==null){
+   if(!isPacketDocument(document))throw new OnboardingError("Document not found.",404);
+   const {data,error}=await admin.storage.from(packetBucket).download(`${caseRow.id}/${document}.pdf`);
+   if(error||!data)throw new OnboardingError("Document unavailable.",404);
+   return new Response(data,{headers:{...noStore,"Content-Type":"application/pdf","Content-Disposition":`attachment; filename="${document}.pdf"`,"X-Content-Type-Options":"nosniff"}});
+  }
+  const {data:files,error:filesError}=await admin.storage.from(packetBucket).list(caseRow.id);
+  if(filesError)throw filesError;
+  const documents=packetDocumentKeys.filter(key=>files.some(file=>file.name===key+".pdf"));
   return Response.json({position:caseRow.position,hourlyRate:caseRow.hourly_rate,
-   minimumShiftHours:caseRow.minimum_shift_hours,acknowledged:!!caseRow.candidate_ack_at},
+   minimumShiftHours:caseRow.minimum_shift_hours,documents,acknowledged:!!caseRow.candidate_ack_at},
    {headers:noStore});
  }catch(error){return responseError(error);}
 }
