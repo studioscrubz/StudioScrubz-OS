@@ -1,6 +1,9 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  outputFileTracingIncludes: {
+    "/api/employees/onboarding": ["./assets/email/new-hire/*.pdf"],
+  },
   async headers() {
     return [{
       source: "/sw.js",
