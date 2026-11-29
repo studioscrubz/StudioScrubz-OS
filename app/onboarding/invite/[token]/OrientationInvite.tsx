@@ -1,7 +1,9 @@
 "use client";
 import {useEffect,useState} from "react";
+import { NewHirePacket } from "@/components/onboarding/NewHirePacket";
+import type { PacketDocument } from "@/lib/onboarding/packet";
 export default function OrientationInvite({token}:{token:string}){
- const [state,setState]=useState<{position:string;hourlyRate:number;minimumShiftHours:number;acknowledged:boolean}|null>(null);
+ const [state,setState]=useState<{position:string;hourlyRate:number;minimumShiftHours:number;documents:PacketDocument[];acknowledged:boolean}|null>(null);
  const [confirmed,setConfirmed]=useState(false);
  const [loading,setLoading]=useState(true);
  const [saving,setSaving]=useState(false);
@@ -32,20 +34,14 @@ export default function OrientationInvite({token}:{token:string}){
   {loading&&<p>Loading your invitation…</p>}
   {error&&<p role="alert" className="rounded-lg bg-red-50 p-3 text-red-800">{error}</p>}
   {state&&<section className="rounded-2xl border bg-white p-5 space-y-4">
-   <h2 className="font-bold text-lg">Position overview</h2>
-   <p><strong>Role:</strong> {state.position}</p>
-   <p><strong>Hourly pay:</strong> ${state.hourlyRate.toFixed(2)}</p>
-   <p><strong>Employment:</strong> Part-time W-2, appointment-based schedule in the Long Beach area.</p>
-   <p><strong>Company-guaranteed minimum:</strong> {state.minimumShiftHours} paid hours per scheduled shift (not per booking). Actual hours worked and paid training time must be recorded.</p>
-   <p><strong>Supplies:</strong> StudioScrubz provides cleaning supplies and equipment.</p>
-   <p><strong>Scheduling:</strong> Appointment volume and assigned hours may vary. Your manager will confirm your schedule and paid orientation.</p>
-   <p className="text-sm text-neutral-600">Your manager will separately provide the complete offer letter, employee handbook, company policies, legally required notices and secure payroll/identity verification instructions. This page is not an I-9, tax, banking, or background-check submission portal. Do not upload or email sensitive documents here.</p>
+   <NewHirePacket {...state} downloadBase={"/api/onboarding/invite/"+encodeURIComponent(token)} />
+   <p className="text-sm text-neutral-600">Do not upload or email sensitive documents.</p>
    {state.acknowledged||success?
     <p role="status" className="rounded-lg bg-green-50 p-3 font-semibold text-green-900">Orientation overview acknowledgment recorded. Your hiring manager will contact you about the remaining steps.</p>
     :<>
       <label className="flex gap-3 text-sm">
        <input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/>
-       I have read the position overview displayed above and understand that the hiring team will provide the full required documents and training separately. This does not replace a signed employment offer or company-policy acknowledgments.
+       I have reviewed the packet and understand that my hiring manager will verify paperwork, policy acknowledgments, and training separately.
       </label>
       <button disabled={!confirmed||saving} className="rounded-lg bg-[#143d1a] px-5 py-3 font-bold text-white disabled:opacity-40" onClick={()=>void acknowledge()}>{saving?"Saving…":"Confirm orientation overview"}</button>
      </>}
