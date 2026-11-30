@@ -1,3 +1,7 @@
+import {randomUUID} from "node:crypto";
+import {contractorAgreementPdf} from "@/lib/contractors/paymentAgreementPdf";
+import {sendResendEmail} from "@/lib/email/resend";
+import {escapeEmailHtml} from "@/lib/email/studioScrubzTemplate";
 import {contractorContext,requireMaster,requirePartner,required,uuid,noCache,handleContractorError,ContractorAccessError,audited} from "@/lib/contractors/server";
 import {paymentProtection} from "@/lib/contractors/paymentProtectionServer";
 import {PAYMENT_AGREEMENT_VERSION,paymentAgreementTerms} from "@/lib/contractors/paymentAgreement";
@@ -21,6 +25,20 @@ export async function POST(request:Request){
  const {error}=await db.from("contractor_payment_agreements").insert({company_id:companyId,version:PAYMENT_AGREEMENT_VERSION,terms:paymentAgreementTerms(state.company.name,days),payment_days:days,issued_by:ctx.userId,studio_signer:signer});
  if(error)throw error;
  await audited(ctx,{companyId,type:"Payment Agreement Issued",detail:{version:PAYMENT_AGREEMENT_VERSION}});
+ }else if(input.action==="email"){
+ requireMaster(ctx);
+ if(!state.agreement)throw new ContractorAccessError("Sign and issue the agreement first.",409);
+ const {data:contact,error:contactError}=await db.from("contractor_companies").select("contact_email").eq("id",companyId).single();
+ if(contactError)throw contactError;
+ const email=required(contact.contact_email,"contractor email",320);
+ const a=state.agreement, signed=Boolean(a.partner_signed_at);
+ const signatures="StudioScrubz: "+a.studio_signer+" | "+a.studio_signed_at+"\nContractor: "+(a.partner_signer??"Awaiting signature")+" | "+(a.partner_signed_at??"Pending");
+ const pdf=contractorAgreementPdf(a.terms,signatures);
+ const url="https://partners.studioscrubz.com/";
+ const message=signed?"Attached is the mutually signed StudioScrubz contractor agreement for your records.":"Please review the attached StudioScrubz contractor agreement and sign in your secure contractor portal. Existing accepted work retains its agreed compensation and payment terms.";
+ const delivery=await sendResendEmail({recipientEmail:email,subject:signed?"StudioScrubz — Signed Contractor Agreement":"StudioScrubz — Contractor Service Agreement",text:message+"\n\n"+url,html:"<p>"+escapeEmailHtml(message)+'</p><p><a href="'+url+'">Open contractor portal</a></p>',idempotencyKey:randomUUID(),replyTo:"info@studioscrubz.com",contractorAgreementDelivery:true,attachments:[{filename:"StudioScrubz_Contractor_Agreement.pdf",content:pdf.toString("base64"),contentType:"application/pdf"}]});
+ await audited(ctx,{companyId,type:"Payment Agreement Emailed",detail:{recipient:email,providerId:delivery.id,version:a.version,signed}});
+ return noCache({...await paymentProtection(ctx,companyId),emailSent:true});
  }else if(input.action==="sign"){
  requirePartner(ctx);
  if(ctx.role!=="Company Admin"||input.consent!==true)throw new ContractorAccessError("Authorized company signature and consent required.");
