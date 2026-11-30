@@ -352,10 +352,11 @@ export function JobsPage() {
           <MetricCard key={label} label={label} value={loading ? "—" : value} tone={label === "In Progress" ? "info" : label === "Ready to Schedule" ? "warning" : label === "Scheduled" ? "success" : "brand"} />
         ))}
       </section>
-      <SectionCard title="Find jobs" description="Filter by status, division, assigned worker, or schedule." className="mt-6">
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
+      <SectionCard title="Find jobs" className="mt-3">
+        <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 xl:grid-cols-5">
           <input
-            className={input}
+            className="col-span-2 min-h-9 min-w-0 rounded-md border border-[var(--border)] bg-[var(--input-background)] px-2 text-xs sm:col-span-1"
+            aria-label="Search jobs"
             placeholder="Search jobs"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -364,29 +365,32 @@ export function JobsPage() {
             value={status}
             set={(v) => setStatus(v as typeof status)}
             options={["All", ...JOB_STATUSES.filter((item) => item !== "Archived")]}
+            labels={new Map([["All","All statuses"]])} compact
           />
           <Select
             value={division}
             set={setDivision}
             options={["All", "Residential", "Commercial"]}
+            labels={new Map([["All","All divisions"]])} compact
           />
           <Select
             value={crew}
             set={setCrew}
             options={["All","Unassigned",...activeTechs.map(candidate=>`employee:${candidate.employee_id}`), ...activeCrews.map((candidate) => `crew:${candidate.id}`)]}
-            labels={new Map<string,string>([["All","All workers"],["Unassigned","Unassigned"],...activeTechs.map(candidate=>[`employee:${candidate.employee_id}`,candidate.display_name] as [string,string]),...activeCrews.map(candidate=>[`crew:${candidate.id}`,candidate.crew_name] as [string,string])])}
+            compact labels={new Map<string,string>([["All","All workers"],["Unassigned","Unassigned"],...activeTechs.map(candidate=>[`employee:${candidate.employee_id}`,candidate.display_name] as [string,string]),...activeCrews.map(candidate=>[`crew:${candidate.id}`,candidate.crew_name] as [string,string])])}
           />
           <Select
             value={schedule}
             set={(v) => setSchedule(v as ScheduleFilter)}
             options={["All", "Scheduled", "Unscheduled", "Upcoming", "Past"]}
+            labels={new Map([["All","All schedules"]])} compact
           />
         </div>
       </SectionCard>
       {loading ? (
         <div className="mt-6 h-64 animate-pulse rounded-2xl bg-neutral-200" />
       ) : (
-        <div className="mt-6 space-y-7 pb-5">
+        <div className="mt-3 space-y-3 pb-5">
           {scheduledGroups.map(([date, jobs]) => (
             <JobSection key={date} title={dateHeading(date)} count={jobs.length} jobs={jobs} renderJob={renderJob} />
           ))}
@@ -1260,15 +1264,17 @@ function Select({
   set,
   options,
   labels,
+  compact = false,
 }: {
   value: string;
   set: (x: string) => void;
   options: readonly string[];
   labels?: ReadonlyMap<string, string>;
+  compact?: boolean;
 }) {
   return (
     <select
-      className={input}
+      className={compact ? "min-h-9 min-w-0 w-full rounded-md border border-[var(--border)] bg-[var(--input-background)] px-2 text-xs" : input}
       value={value}
       onChange={(e) => set(e.target.value)}
     >
@@ -1393,7 +1399,7 @@ function formatJobTime(value: string | null) {
 }
 function JobSection({ title, count, jobs, renderJob, muted = false }: { title: string; count: number; jobs: JobWithRelations[]; renderJob: (job: JobWithRelations) => React.ReactNode; muted?: boolean }) {
   if (!count) return null;
-  return <section aria-label={title} className={`overflow-hidden rounded-2xl border shadow-sm ${title === "Cancelled" ? "border-red-200 bg-red-50/40" : title === "Completed" ? "border-green-200 bg-green-50/40" : title === "Unscheduled" ? "border-amber-200 bg-amber-50/40" : muted ? "border-neutral-200 bg-neutral-50" : "border-[#143d1a]/15 bg-[#eef1ed]"}`}><header className="flex items-center justify-between gap-4 border-b border-inherit px-4 py-3 sm:px-5"><h2 className="text-sm font-extrabold text-[#143d1a] sm:text-base">{title}</h2><span className="rounded-full border border-neutral-200 bg-white px-2.5 py-1 text-xs font-extrabold text-[#143d1a]">{count}</span></header><div className="p-3 sm:p-4">{jobs.map(renderJob)}</div></section>;
+  return <section aria-label={title} className={`overflow-hidden rounded-xl border ${title === "Cancelled" ? "border-red-200 bg-red-50/40" : title === "Completed" ? "border-green-200 bg-green-50/40" : title === "Unscheduled" ? "border-amber-200 bg-amber-50/40" : muted ? "border-neutral-200 bg-neutral-50" : "border-[#143d1a]/15 bg-[#eef1ed]"}`}><header className="flex items-center justify-between gap-2 border-b border-inherit px-2 py-2 sm:px-3"><h2 className="text-sm font-extrabold text-[#143d1a] sm:text-base">{title}</h2><span className="rounded-full border border-neutral-200 bg-white px-2.5 py-1 text-xs font-extrabold text-[#143d1a]">{count}</span></header><div className="p-2">{jobs.map(renderJob)}</div></section>;
 }
 function money(v: number) {
   return new Intl.NumberFormat("en-US", {
