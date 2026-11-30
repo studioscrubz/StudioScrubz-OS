@@ -2,7 +2,7 @@ import "server-only";
 import { after } from "next/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { sendResendEmail } from "@/lib/email/resend";
-import { resolveEmailSenderProfile } from "@/lib/email/senderProfiles";
+import { resolveBillingEmailSender } from "@/lib/email/senderProfiles";
 import { getPublicSiteUrl } from "@/lib/publicSiteUrl";
 
 type DepositRow={sent_with_proposal:boolean;instruction_version:number;payment_method:string;recipient_name:string;recipient_phone:string;required_amount:number;currency:string;rendered_memo:string};
