@@ -294,7 +294,7 @@ export function OpenProposalsPage() {
       {<Header />}
       {notice && <Alert text={notice} success />}
       {error && <Alert text={error} />}
-      <section aria-label="Proposal summary" className="mt-7 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
+      <section aria-label="Proposal summary" className="grid grid-cols-2 gap-1 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-1 sm:grid-cols-4 xl:grid-cols-5 mt-3">
         <MetricCard label="Total Proposals" value={loading ? "—" : summary.total} tone="brand" />
         <MetricCard label="Pending Approval" value={loading ? "—" : summary.pending} tone="warning" />
         <MetricCard label="Sent" value={loading ? "—" : summary.sent} tone="info" />
