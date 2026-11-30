@@ -87,6 +87,7 @@ export function JobApplicationsPage() {
 function ApplicationCard({ application, busy, save }: { application: JobApplication; busy: boolean; save: (application: JobApplication, status: JobApplicationStatus, notes: string) => Promise<void> }) {
   const [next, setNext] = useState(application.status);
   const [notes, setNotes] = useState(application.internal_notes ?? "");
+  const showReferences = application.opening_identifier === "scrub-tech" || !!application.applicant_references?.length;
   const isCurrent = application.submission_version >= 2;
   const opening = openingDetails[application.opening_identifier];
   return <article className="rounded-2xl border bg-white p-5">
@@ -106,18 +107,18 @@ function ApplicationCard({ application, busy, save }: { application: JobApplicat
       <Detail title="Why they’re a fit" text={application.fit_reason}/>
     </div>
     <details className="mt-4 rounded-lg border p-4 text-sm">
-      <summary className="cursor-pointer font-bold text-[#143d1a]">Mailing address and references</summary>
+      <summary className="cursor-pointer font-bold text-[#143d1a]">{showReferences ? "Mailing address and references" : "Mailing address"}</summary>
       <div className="mt-3 grid gap-4 md:grid-cols-2">
         <Detail title="Mailing address" text={application.mailing_address ? [
           [application.mailing_address.street, application.mailing_address.unit].filter(Boolean).join(", "),
           `${application.city}, ${application.mailing_address.state} ${application.mailing_address.postalCode}`,
         ].join("\n") : "Not provided"}/>
-        <div className="space-y-3">
+        {showReferences && <div className="space-y-3">
           {application.applicant_references?.length ? application.applicant_references.map((reference, index) =>
             <Detail key={index} title={`Reference ${index + 1} · ${reference.type}`}
               text={[reference.name, reference.relationship, reference.phone, reference.email].filter(Boolean).join("\n")}/>
           ) : <Detail title="References" text="Not provided"/>}
-        </div>
+        </div>}
       </div>
     </details>
     {application.status==="Selected"&&application.opening_identifier==="scrub-tech"&&(
