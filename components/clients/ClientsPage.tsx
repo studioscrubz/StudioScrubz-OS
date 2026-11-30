@@ -175,7 +175,7 @@ export function ClientsPage() {
       {notice && <div role="status" className="mt-6 flex items-center justify-between rounded-xl border border-[#143d1a]/15 bg-[#edf4ec] px-4 py-3 text-sm font-semibold text-[#143d1a]"><span>{notice}</span><button type="button" onClick={() => setNotice(null)} aria-label="Dismiss message" className="text-lg text-[#143d1a]/50">×</button></div>}
       {error && <div role="alert" className="mt-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">{error}</div>}
 
-      <section aria-label="Client summary" className="mt-7 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
+      <section aria-label="Client summary" className="grid grid-cols-2 gap-1 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-1 sm:grid-cols-4 xl:grid-cols-5 mt-3">
         <MetricCard label="Total Records" value={loading ? "—" : summary.total} tone="brand" />
         <MetricCard label="Residential" value={loading ? "—" : summary.residential} tone="success" />
         <MetricCard label="Commercial" value={loading ? "—" : summary.commercial} tone="info" />
