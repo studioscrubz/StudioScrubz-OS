@@ -10,7 +10,7 @@ function validate(body:Submission){
   for(const [label,value] of [["Full name",body.fullName],["Email",body.email],["Phone",body.phone],["City",body.city],["Preferred contact method",body.preferredContactMethod],["Why you would be a good fit",body.fitReason]] as const)if(typeof value!=="string"||!value.trim())return `${label} is required.`;
   const { street, state, postalCode } = body.mailingAddress;
   if (!street?.toString().trim() || !state?.toString().trim() || !postalCode?.toString().trim()) return "Enter your street address, state or province, and ZIP or postal code.";
-  for (const [index, reference] of body.references.entries()) {
+  for (const [index, reference] of (body.opening === "scrub-tech" ? body.references : []).entries()) {
     if (!reference.name?.toString().trim() || !reference.type || !reference.relationship?.toString().trim()) return `Enter the name, type, and relationship for reference ${index + 1}.`;
     if (!reference.phone?.toString().trim() && !reference.email?.toString().trim()) return `Enter a phone number or email for reference ${index + 1}.`;
   }
@@ -21,13 +21,13 @@ function validate(body:Submission){
   if(!body.contactConsent)return "Consent to contact is required.";
   return null;
 }
-export function LeadGeneratorApplicationForm({opening}:{opening?:"scrub-tech"}={}){const scrubTech=opening==="scrub-tech",title=scrubTech?"Scrub Technician":"Lead Generator";const[busy,setBusy]=useState(false),[error,setError]=useState(""),[success,setSuccess]=useState(false);async function submit(event:FormEvent<HTMLFormElement>){event.preventDefault();setError("");const form=new FormData(event.currentTarget),experienceValue=form.get("hasRelevantExperience"),body:Submission={opening,fullName:form.get("fullName"),email:form.get("email"),phone:form.get("phone"),city:form.get("city"),mailingAddress:{street:form.get("street"),unit:form.get("unit"),state:form.get("state"),postalCode:form.get("postalCode")},references:referenceNumbers.map(number=>({
+export function LeadGeneratorApplicationForm({opening}:{opening?:"scrub-tech"}={}){const scrubTech=opening==="scrub-tech",title=scrubTech?"Scrub Technician":"Lead Generator";const[busy,setBusy]=useState(false),[error,setError]=useState(""),[success,setSuccess]=useState(false);async function submit(event:FormEvent<HTMLFormElement>){event.preventDefault();setError("");const form=new FormData(event.currentTarget),experienceValue=form.get("hasRelevantExperience"),body:Submission={opening,fullName:form.get("fullName"),email:form.get("email"),phone:form.get("phone"),city:form.get("city"),mailingAddress:{street:form.get("street"),unit:form.get("unit"),state:form.get("state"),postalCode:form.get("postalCode")},references:scrubTech ? referenceNumbers.map(number=>({
   name:form.get(`reference-${number}-name`),
   type:form.get(`reference-${number}-type`),
   relationship:form.get(`reference-${number}-relationship`),
   phone:form.get(`reference-${number}-phone`),
   email:form.get(`reference-${number}-email`),
-})),preferredContactMethod:form.get("preferredContactMethod"),hasRelevantExperience:experienceValue==="yes"?true:experienceValue==="no"?false:null,contactInterests:form.getAll("contactInterests"),fitReason:form.get("fitReason"),commissionAcknowledged:form.get("commissionAcknowledged")==="on",contactConsent:form.get("contactConsent")==="on",website:form.get("website")};const validationError=validate(body);if(validationError){setError(validationError);return}setBusy(true);try{const resume = form.get("resume");
+})) : [],preferredContactMethod:form.get("preferredContactMethod"),hasRelevantExperience:experienceValue==="yes"?true:experienceValue==="no"?false:null,contactInterests:form.getAll("contactInterests"),fitReason:form.get("fitReason"),commissionAcknowledged:form.get("commissionAcknowledged")==="on",contactConsent:form.get("contactConsent")==="on",website:form.get("website")};const validationError=validate(body);if(validationError){setError(validationError);return}setBusy(true);try{const resume = form.get("resume");
 const upload = scrubTech && resume instanceof File && resume.size > 0 ? new FormData() : null;
 if (upload && resume instanceof File) {
   if (resume.size > MAX_RESUME_BYTES) throw new Error("Upload a PDF résumé up to 3 MB.");
@@ -45,7 +45,7 @@ const response=await fetch("/api/public/careers/lead-generator",{method:"POST",h
     <Input name="postalCode" label="ZIP or postal code" autoComplete="postal-code" maxLength={20}/>
   </div>
 </fieldset>
-<section className="mt-6 space-y-4" aria-label="References">
+{scrubTech && <section className="mt-6 space-y-4" aria-label="References">
   <div>
     <h3 className="font-bold text-[#143d1a]">Three references</h3>
     <p className="mt-1 text-sm text-neutral-600">References can be business or personal. Include a phone number or email for each person and ask their permission before sharing it.</p>
@@ -66,7 +66,7 @@ const response=await fetch("/api/public/careers/lead-generator",{method:"POST",h
       <Input name={`reference-${number}-email`} label="Email" type="email" maxLength={254} required={false}/>
     </div>
   </fieldset>)}
-</section>
+</section>}
 <fieldset className="mt-6"><legend className="text-sm font-bold text-[#143d1a]">{scrubTech?"Do you have professional cleaning experience?":"Do you have relevant sales or lead-generation experience?"}</legend><div className="mt-2 flex gap-6"><Radio value="yes" label="Yes"/><Radio value="no" label="No"/></div></fieldset>{!scrubTech&&<fieldset className="mt-6"><legend className="text-sm font-bold text-[#143d1a]">Which areas are you most interested in contacting?</legend><p className="mt-1 text-sm text-neutral-500">Select at least one.</p><div className="mt-3 grid gap-2 sm:grid-cols-2">{LEAD_GENERATOR_CONTACT_INTERESTS.map(option=><label key={option} className="flex gap-3 text-sm leading-6 text-neutral-700"><input name="contactInterests" value={option} type="checkbox" className="mt-1 size-4 accent-[#143d1a]"/><span>{option}</span></label>)}</div></fieldset>}<div className="mt-5"><TextArea name="fitReason" label="Why would you be a good fit?"/></div>{scrubTech&&<label className="mt-5 block text-sm font-bold text-[#143d1a]">Résumé (optional)
  <input name="resume" type="file" accept=".pdf,application/pdf" className={field}/>
  <span className="mt-1 block text-xs font-normal text-neutral-600">PDF only, up to 3 MB.</span>
