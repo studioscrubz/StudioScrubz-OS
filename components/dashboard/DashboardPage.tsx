@@ -100,9 +100,9 @@ export function DashboardPage() {
               <Empty text="No jobs scheduled today." />
             )}
           </Panel>}
-          <section aria-label="Operations summary" className="mt-6 grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-5">
+          <section aria-label="Operations summary" className="grid grid-cols-2 gap-1 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-1 sm:grid-cols-4 xl:grid-cols-5 mt-3">
             {kpis.filter((kpi) => hasPermission(profile, kpi.permission)).map((kpi) => (
-              <MetricCard key={kpi.label} label={kpi.label} value={kpi.value} tone="brand" className="min-w-0 !rounded-xl !p-3 sm:!p-4 [&>div]:!mb-2 [&>div]:!items-start [&>div>p]:!text-[10px] [&>div>p]:!leading-snug [&>div>p]:!tracking-[0.04em] [&>div>span]:!shrink-0 [&>p]:!text-2xl sm:[&>p]:!text-3xl" />
+              <MetricCard key={kpi.label} label={kpi.label} value={kpi.value} tone="brand" />
             ))}
           </section>
         </>
@@ -401,18 +401,18 @@ function Panel({
 function Metric({ label, value, active, onClick }: { label: string; value: number; active?: boolean; onClick?: () => void }) {
   const content = <>
       <p className="text-[11px] font-bold uppercase text-neutral-500">{label}</p>
-      <p className="mt-2 text-2xl font-extrabold text-[#143d1a]">{value}</p>
+      <p className="text-lg font-extrabold text-[var(--brand-green)]">{value}</p>
     </>;
-  if (onClick) return <button type="button" aria-pressed={active} onClick={onClick} className={`min-h-20 rounded-2xl border p-4 text-left transition ${active ? "border-emerald-400 bg-emerald-50 shadow-sm" : "bg-white hover:border-emerald-300"}`}>{content}</button>;
-  return <article className="min-h-20 rounded-2xl border bg-white p-4">{content}</article>;
+  if (onClick) return <button type="button" aria-pressed={active} onClick={onClick} className={`rounded-lg border px-2 py-2 text-center transition ${active ? "border-emerald-400 bg-emerald-50 shadow-sm" : "bg-white hover:border-emerald-300"}`}>{content}</button>;
+  return <article className="rounded-lg border bg-[var(--surface)] px-2 py-2 text-center">{content}</article>;
 }
 function Stats({ values }: { values: [string, number][] }) {
   return (
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+    <div className="grid grid-cols-3 gap-1">
       {values.map(([l, v]) => (
-        <div key={l} className="rounded-xl bg-neutral-50 p-3">
+        <div key={l} className="rounded-lg bg-[var(--surface)] p-2 text-center">
           <p className="text-xs text-neutral-500">{l}</p>
-          <p className="mt-1 text-xl font-extrabold text-[#143d1a]">{v}</p>
+          <p className="text-lg font-extrabold text-[var(--brand-green)]">{v}</p>
         </div>
       ))}
     </div>

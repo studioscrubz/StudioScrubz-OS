@@ -261,7 +261,7 @@ export function ContractorManagement({view}: {view:ContractorView}){
   <div className="flex flex-wrap gap-2">{(Object.keys(titles) as ContractorView[]).map((v)=><Link key={v}
    href={v==="dashboard"?"/contractors":`/contractors/${v}`}
    className={view===v?button:secondary}>{titles[v]}</Link>)}</div>
-  {view==="dashboard"&&<><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{cards.map(([label,value])=><div key={String(label)} className="rounded-xl border bg-white p-4 shadow-sm"><p className="text-xs font-semibold text-neutral-600">{label}</p><p className="mt-2 text-2xl font-extrabold text-[#143d1a]">{value}</p></div>)}</div>
+  {view==="dashboard"&&<><div className="grid grid-cols-2 gap-1 rounded-xl border bg-[var(--surface)] p-1 sm:grid-cols-4">{cards.map(([label,value])=><div key={String(label)} className="min-w-0 px-2 py-1 text-center"><p className="text-lg font-extrabold text-[var(--brand-green)] break-words">{value}</p><p className="text-[11px] leading-tight text-[var(--muted)]">{label}</p></div>)}</div>
   <h2 className="text-lg font-extrabold">Upcoming and overdue contractor follow-ups</h2>
    <div className="rounded-xl border bg-white p-4">{data?.followups.filter(f=>f.status==="Pending").slice(0,15).map(f=><div key={f.id} className="flex flex-wrap items-center justify-between gap-2 border-b py-2 text-sm">
     <span><b>{companies.find(c=>c.id===f.company_id)?.name}</b> · {f.note}
