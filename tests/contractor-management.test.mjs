@@ -56,7 +56,7 @@ test("existing employee roles do not inherit contractor access, and external por
  assert.match(permissions,/Manager: new Set\(\[[\s\S]*"contractors.view", "contractors.manage"/);
  assert.match(permissions,/\["\/contractors", "contractors.view"\]/);
  assert.match(sidebar,/label: "Contractors"[\s\S]*label: "Contractor Dashboard"/);
- assert.doesNotMatch(sidebar,/href: "\/contractors\/invitations"/);
+ assert.match(sidebar,/label: "Contractor Communications"[^\n]*\n\s*\{ label: "Invitations & Access", href: "\/contractors\/invitations"[^\n]*permission: "contractors.manage"/);
  assert.match(read("components/contractors/ContractorManagement.tsx"),/canManagePortalAccess&&[\s\S]*?<Panel title="Manage portal access">[\s\S]*?Invitations &amp; Access/);
  assert.match(read("app/(workspace)/contractors/invitations/page.tsx"),/redirect\("\/contractors\/companies#manage-portal-access"\)/);
 });

@@ -11,7 +11,7 @@ export async function GET(request:Request){
  const companyId=ctx.type==="partner"?ctx.companyId:uuid(params.get("companyId"));
  const id=params.get("id");
  if(id){
- let query=ctx.admin.from(table).select(fields+",storage_path").eq("company_id",companyId).eq("id",uuid(id));
+ let query=ctx.admin.from(table).select("storage_path").eq("company_id",companyId).eq("id",uuid(id));
  if(ctx.type==="partner")query=query.is("archived_at",null);
  const {data,error}=await query.maybeSingle();
  if(error||!data)throw new ContractorAccessError("Certificate unavailable.",404);
