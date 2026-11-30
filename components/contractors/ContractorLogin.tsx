@@ -27,13 +27,13 @@ export function ContractorLogin(){
  }
  return <main className="grid min-h-screen place-items-center bg-[#f5f6f4] p-5"><section className="w-full max-w-md rounded-2xl border bg-white p-8 shadow-sm">
   <div className="text-center"><StudioScrubzLogo size={124} className="mx-auto"/>
-  <h1 className="mt-2 text-2xl font-extrabold text-[#143d1a]">Contractor Portal</h1>
-  <p className="mt-2 text-sm text-neutral-600">Invitation-only access for authorized partner companies.</p></div>
+  <h1 className="mt-2 text-2xl font-extrabold text-[#143d1a]">StudioScrubz Partner Portal</h1>
+  <p className="mt-2 text-sm text-neutral-600">Secure access for approved StudioScrubz business partners.</p></div>
   <form className="mt-6 space-y-4" onSubmit={signIn}><label className="block text-sm font-bold">Email<input type="email" autoComplete="email" required className="mt-1 w-full rounded-lg border p-3" value={email} onChange={e=>setEmail(e.target.value)}/></label>
    <label className="block text-sm font-bold">Password<input type="password" autoComplete="current-password" required className="mt-1 w-full rounded-lg border p-3" value={password} onChange={e=>setPassword(e.target.value)}/></label>
    {error&&<p role="alert" className="text-sm text-red-700">{error}</p>}{notice&&<p role="status" className="text-sm text-[#143d1a]">{notice}</p>}
    <button disabled={busy} className="w-full rounded-lg bg-[#143d1a] p-3 font-bold text-white">{busy?"Signing in…":"Sign in"}</button></form>
   <button type="button" disabled={busy} onClick={()=>void recover()} className="mt-4 text-sm text-[#143d1a] underline">Forgot your password?</button>
-  <p className="mt-6 text-xs text-neutral-500">No public registration. Contact StudioScrubz Operations to request a company invitation.</p>
+  <p className="mt-6 text-xs text-neutral-500">New business partner? <a href="https://partners.studioscrubz.com/apply" className="font-bold text-[#143d1a] underline">Apply to join our Partner Network.</a></p>
  </section></main>;
 }
