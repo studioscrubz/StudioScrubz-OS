@@ -109,9 +109,11 @@ const navItems: Array<NavLink | NavGroup> = [
     { label: "Administration / Management", href: "/employees/administration", marker: "", permission: "employees.view" },
     { label: "Time Clock", href: "/time-clock", marker: "", permission: "timeClock.view" },
     { label: "Time Off", href: "/time-off", marker: "", permission: "timeOff.view" },
+  ] },
+  { label: "Human Resources", marker: "HR", children: [
     { label: "Applications", href: "/applications", marker: "", permission: "jobApplications.manage" },
-    { label: "Employee Onboarding", href: "/employees/onboarding", marker: "", permission: "employeeOnboarding.manage" },
     { label: "Background Screening", href: "/employees/background-screening", marker: "", permission: "backgroundScreening.manage" },
+    { label: "Employee Onboarding", href: "/employees/onboarding", marker: "", permission: "employeeOnboarding.manage" },
   ] },
   { label: "Operations", marker: "O", children: [
     { label: "Inventory & Equipment", href: "/inventory", marker: "I", permission: "inventory.view" },
