@@ -248,9 +248,10 @@ export function ContractorManagement({view}: {view:ContractorView}){
  const messagePartners=canMessagePartner?(data?.members.filter(m=>m.company_id===companyId&&m.is_active)??[]):[];
  const messagePartner=messagePartners.find(m=>m.user_id===messagePartnerId);
  const privateMessages=messagePartner?(data?.messages.filter(m=>m.company_id===companyId&&m.partner_user_id===messagePartner.user_id)??[]):[];
+ const selectableCompanies=companies.filter(c=>view==="messages"?c.status==="Active":["Active","Pending"].includes(c.status));
  const companySelect=<label className="block text-sm font-semibold">Contractor company
  <select className={input} value={companyId} onChange={e=>{setCompanyId(e.target.value);setOpportunityId("");setMessagePartnerId("");setMessage("");}}>
- <option value="">All companies</option>{companies.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>;
+ <option value="">All companies</option>{selectableCompanies.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>;
  if(loading)return <p className="p-8">Loading Contractor Management…</p>;
  return <main className="space-y-6 p-4 md:p-7">
   <header><p className="text-xs font-extrabold uppercase tracking-wider text-[#a08020]">Operations / Contractor Management</p>
