@@ -20,4 +20,15 @@ export const onboardingReview = [
       { title: "Time Clock and paid orientation", text: "Practice clocking in and out and reporting a time correction with your supervisor. Verify that actual training and work time are recorded. Ask your supervisor for your first-shift date, reporting location, dress or access instructions, and the name and phone number of the supervisor you’ll report to." },
     ],
   },
+  {
+    title: "StudioScrubz OS SOP",
+    version: "1.0",
+    topics: [
+      { title: "Sign in and check your schedule", text: "After your login is set up, sign in at app.studioscrubz.com. Open Schedule to see confirmed shifts. If a shift or time looks wrong, contact your supervisor. Ask your supervisor to record your actual training time if access is still pending." },
+      { title: "Open your assigned job", text: "Open Jobs and select your assignment. Before heading out, confirm the time, address, unit, scope, checklist, and any add-ons. Check the access instructions and ask your supervisor about missing or conflicting details." },
+      { title: "Prepare, arrive, and start", text: "Record paid preparation and work time in Time Clock as your trainer shows you. In the job, complete Check Equipment when prompted. Report missing or unsafe equipment to your supervisor. The Crew Lead verifies arrival with GPS when required and starts the job. If a prompt blocks you, tell your lead or supervisor." },
+      { title: "Complete and close the job", text: "Follow the assigned checklist and report exceptions to your lead. Use the job’s photo workflow for authorized photos and the required after photo. Keep people, personal information, and access codes out of the frame. The lead reviews the work and completes End Job." },
+      { title: "Review your time and availability", text: "In Time Clock, record your actual end time and check your entries. Report missed punches, interrupted breaks, or incorrect time to your supervisor promptly. If you’ve opted into short-notice offers, set your availability to Active only when you want to receive them. Check Schedule after management confirms an offer you accepted." },
+    ],
+  },
 ] as const;

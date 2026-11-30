@@ -1,4 +1,5 @@
 import "server-only";
+import {handbookFilename,readHandbook} from "@/lib/onboarding/handbook";
 import {readFile} from "node:fs/promises";
 import {join} from "node:path";
 import {randomUUID} from "node:crypto";
@@ -163,6 +164,11 @@ export async function POST(req:Request){
       content:(await readFile(join(process.cwd(),"assets/email/new-hire",filename))).toString("base64"),
       contentType:"application/pdf",
     })));
+    attachments.push({
+      filename:handbookFilename,
+      content:(await readHandbook(admin,caseId)).toString("base64"),
+      contentType:"application/pdf",
+    });
     const token=newInviteToken();
     const {error:updateError}=await admin.from("employee_onboarding_cases").update({
        invite_token_hash:hashToken(token),invite_expires_at:new Date(Date.now()+7*86400000).toISOString(),
@@ -173,8 +179,8 @@ export async function POST(req:Request){
     const sent=await sendResendEmail({
       recipientEmail:caseRow.candidate_email,
       subject:"StudioScrubz — Your new-hire packet",
-      text:`Welcome to StudioScrubz!\n\nOpen your private new-hire packet (expires in 7 days):\n${url}\n\nThe blank W-4, California DE 4, I-9 and I-9 instructions are attached. Use the secure process designated by management to submit completed forms and payroll details. Do not reply with completed forms, identification, or banking information.\n\nIf you weren't expecting this invitation, contact StudioScrubz.`,
-      html:`<p>Welcome to StudioScrubz!</p><p>Your private onboarding link expires in 7 days:</p><p><a href="${url}">Open your new-hire packet</a></p><p>The blank W-4, California DE 4, I-9 and I-9 instructions are attached. Use the secure process designated by management to submit completed forms and payroll details. Do not reply with completed forms, identification, or banking information.</p>`,
+      text:`Welcome to StudioScrubz!\n\nOpen your private new-hire packet (expires in 7 days):\n${url}\n\nThe StudioScrubz Employee Handbook and blank W-4, California DE 4, I-9 and I-9 instructions are attached. Use the secure process designated by management to submit completed forms and payroll details. Do not reply with completed forms, identification, or banking information.\n\nIf you weren't expecting this invitation, contact StudioScrubz.`,
+      html:`<p>Welcome to StudioScrubz!</p><p>Your private onboarding link expires in 7 days:</p><p><a href="${url}">Open your new-hire packet</a></p><p>The StudioScrubz Employee Handbook and blank W-4, California DE 4, I-9 and I-9 instructions are attached. Use the secure process designated by management to submit completed forms and payroll details. Do not reply with completed forms, identification, or banking information.</p>`,
       idempotencyKey:"employee-onboarding-"+caseId+"-"+hashToken(token).slice(0,18),
       replyTo:null,
       attachments,

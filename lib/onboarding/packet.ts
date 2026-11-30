@@ -35,7 +35,7 @@ export const packetSections = [
   ] },
   { title: "Review company policies", items: [
     "Read the Employee work policies and Cleaning training and SOP sections below.",
-    "Open the employee handbook under Your documents if it is available. Your manager will provide any remaining documents and collect the applicable acknowledgments.",
+    "Open the employee handbook under Your documents or from the email attachment. Your manager will provide any remaining documents and collect the applicable acknowledgments.",
   ] },
   { title: "Attend paid orientation", items: [
     "Your manager will confirm the time, meeting location, and first-shift supervisor.",

@@ -2,8 +2,8 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
-    "/api/onboarding/invite/*": ["./assets/email/new-hire/*.pdf"],
-    "/api/employees/onboarding": ["./assets/email/new-hire/*.pdf"],
+    "/api/onboarding/invite/*": ["./assets/email/new-hire/*.pdf", "./assets/email/new-hire/employee-handbook-v1.pdf.base64"],
+    "/api/employees/onboarding": ["./assets/email/new-hire/*.pdf", "./assets/email/new-hire/employee-handbook-v1.pdf.base64"],
   },
   async headers() {
     return [{

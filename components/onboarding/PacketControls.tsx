@@ -52,7 +52,7 @@ export function PacketControls({ caseId, position, hourlyRate, canEdit }: {
         setBusy(false);
       }
     }}>
-      <p className="text-sm">Add employee-facing PDFs before sending. Check that each PDF is for this hire. Keep tax forms, identity documents, bank details, and screening reports in their designated systems.</p>
+      <p className="text-sm">The employee handbook is included automatically. Upload a handbook PDF here if this hire needs a different version. Add any other employee-facing PDFs before sending. Check that each PDF is for this hire. Keep tax forms, identity documents, bank details, and screening reports in their designated systems.</p>
       <fieldset disabled={busy} className="flex flex-wrap items-end gap-3">
         <label className="text-sm">Document type
           <select name="document" value={category} onChange={event => setCategory(event.target.value as PacketDocument)} className="block rounded border p-2">
