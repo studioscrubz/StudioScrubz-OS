@@ -28,9 +28,10 @@ export async function POST(request:Request){
  }else if(input.action==="email"){
  requireMaster(ctx);
  if(!state.agreement)throw new ContractorAccessError("Sign and issue the agreement first.",409);
- const {data:contact,error:contactError}=await db.from("contractor_companies").select("contact_email").eq("id",companyId).single();
+ const {data:contact,error:contactError}=await db.from("contractor_companies").select("contact_email,agreements_email").eq("id",companyId).single();
  if(contactError)throw contactError;
- const email=required(contact.contact_email,"contractor email",320);
+ const email=required(contact.agreements_email||contact.contact_email,"contractor email",320);
+ if(input.recipient!==email)throw new ContractorAccessError("Recipient changed; reload and review before sending.",409);
  const a=state.agreement, signed=Boolean(a.partner_signed_at);
  const signatures="StudioScrubz: "+a.studio_signer+" | "+a.studio_signed_at+"\nContractor: "+(a.partner_signer??"Awaiting signature")+" | "+(a.partner_signed_at??"Pending");
  const pdf=contractorAgreementPdf(a.terms,signatures);

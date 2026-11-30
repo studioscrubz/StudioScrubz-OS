@@ -493,6 +493,7 @@ export async function POST(request:Request){
     changes.service_types=input.service_types;
    }
    if(ctx.type==="internal"){
+    for(const key of ["billing_email","agreements_email","operations_email"] as const){if(input[key]!==undefined){requireMaster(ctx);const email=optional(input[key],320)?.toLowerCase()??null;if(email&&!/^\S+@\S+\.\S+$/.test(email))throw new ContractorAccessError("Invalid "+key,400);changes[key]=email;}}
     if(input.contractor_division!==undefined){
      requireMaster(ctx);
      if(!validContractorDivision(input.contractor_division))throw new ContractorAccessError("Choose Residential or Commercial.",400);
@@ -1156,9 +1157,9 @@ async function contractorAppointmentDetails(
 async function notify(ctx:ContractorContext,subject:string,message:string|((companyName:string)=>string),companyId:string,opportunityId:string|undefined,to:"internal"|"contractor",eventKey:string=crypto.randomUUID()){
  try{
   const db=ctx.admin;
-  const {data:company}=await db.from("contractor_companies").select("name,contact_email,assigned_manager_id,client_id").eq("id",companyId).single();
-  if(!company||(to==="contractor"&&isLjContractor(company.name,company.contact_email)))return;
-  let recipient=company.contact_email as string;
+  const {data:company}=await db.from("contractor_companies").select("name,contact_email,operations_email,assigned_manager_id,client_id").eq("id",companyId).single();
+  if(!company)return;
+  let recipient=(company.operations_email||company.contact_email) as string;
   if(to==="internal"){
    const {data:manager}=company.assigned_manager_id?await db.from("user_profiles").select("email").eq("id",company.assigned_manager_id).maybeSingle():{data:null};
    if(manager?.email)recipient=manager.email;
@@ -1178,7 +1179,7 @@ async function notify(ctx:ContractorContext,subject:string,message:string|((comp
   const safeMessage=escapeEmailHtml(body).replaceAll("\n","<br/>");
   const response=await sendResendEmail({recipientEmail:recipient,subject:`StudioScrubz | ${subject}`,
    text:`${body}\n\n${instruction}`,html:`<p>${safeMessage}</p><p>${escapeEmailHtml(instruction)}</p>`,
-   idempotencyKey:`contractor-event:${eventKey}`,replyTo:null});
+   idempotencyKey:`contractor-event:${eventKey}`,replyTo:null,contractorOperationsDelivery:to==="contractor"});
   await audited(ctx,{companyId,opportunityId,type:"Email Notification Sent",
    detail:{recipient,providerId:response.id,subject}});
  }catch(error){

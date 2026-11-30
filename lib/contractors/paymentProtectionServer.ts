@@ -3,7 +3,7 @@ import {ContractorAccessError,type ContractorContext} from "./server";
 export async function paymentProtection(ctx:ContractorContext,companyId:string){
  const db=ctx.admin;
  const [company,agreement,control]=await Promise.all([
- db.from("contractor_companies").select("id,name,client_id,payment_terms").eq("id",companyId).single(),
+ db.from("contractor_companies").select("id,name,client_id,payment_terms,contact_email,agreements_email").eq("id",companyId).single(),
  db.from("contractor_payment_agreements").select("*").eq("company_id",companyId).maybeSingle(),
  db.from("contractor_payment_controls").select("*").eq("company_id",companyId).maybeSingle()]);
  if(company.error||agreement.error||control.error)throw company.error??agreement.error??control.error;

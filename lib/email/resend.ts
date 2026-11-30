@@ -12,10 +12,11 @@ export async function sendWithResend(input: { recipientEmail: string; subject: s
   });
 }
 
-export async function sendResendEmail(input: { recipientEmail: string; subject: string; text: string; html: string; idempotencyKey: string; replyTo: string | null; from?: string; signature?: string; invoiceDelivery?: boolean; contractorAgreementDelivery?: boolean; attachments?: Array<{ filename: string; content: string; contentType?: string }> }) {
+export async function sendResendEmail(input: { recipientEmail: string; subject: string; text: string; html: string; idempotencyKey: string; replyTo: string | null; from?: string; signature?: string; invoiceDelivery?: boolean; contractorAgreementDelivery?: boolean; contractorOperationsDelivery?: boolean; attachments?: Array<{ filename: string; content: string; contentType?: string }> }) {
   if (isLjRecipient(input.recipientEmail) &&
       (!input.invoiceDelivery || input.recipientEmail.trim().toLowerCase() !== ljAccountingEmail) &&
-      !(input.contractorAgreementDelivery && ["services@ljfacilitysvcs.com", ljAccountingEmail].includes(input.recipientEmail.trim().toLowerCase()))) {
+      !(input.contractorAgreementDelivery && input.recipientEmail.trim().toLowerCase()==="services@ljfacilitysvcs.com") &&
+      !(input.contractorOperationsDelivery && input.recipientEmail.trim().toLowerCase()==="services@ljfacilitysvcs.com")) {
     throw new Error("Only invoice emails to LJ Facility Services accounting are enabled.");
   }
   const apiKey = process.env.RESEND_API_KEY;
