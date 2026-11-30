@@ -1,4 +1,5 @@
 "use client";
+import { MetricCard } from "@/components/ui/MetricCard";
 
 import { useEffect, useMemo, useState } from "react";
 import { PropertyFormModal, clientDisplayName } from "./PropertyFormModal";
@@ -256,7 +257,7 @@ export function PropertiesPage() {
 
       <section
         aria-label="Property summary"
-        className="mt-7 grid grid-cols-2 gap-4 xl:grid-cols-4"
+        className="mt-3 grid grid-cols-2 gap-1 sm:grid-cols-4"
       >
         <Summary
           label="Total Properties"
@@ -377,16 +378,7 @@ function Summary({
   label: string;
   value: number | string;
 }) {
-  return (
-    <article className="rounded-2xl border border-[#143d1a]/10 bg-white p-5 shadow-[0_8px_25px_rgba(20,61,26,.045)]">
-      <p className="text-[10px] font-extrabold uppercase tracking-[.1em] text-neutral-500 sm:text-xs">
-        {label}
-      </p>
-      <p className="mt-5 text-3xl font-extrabold text-[#143d1a]">
-        {value}
-      </p>
-    </article>
-  );
+  return <MetricCard label={label} value={value}/>;
 }
 
 function Message({
