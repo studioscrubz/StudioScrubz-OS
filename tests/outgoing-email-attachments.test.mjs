@@ -44,7 +44,7 @@ test("attachment validation checks file identity, MIME, signatures and total siz
 });
 
 test("General Email validates and binds attachments to request identity before sending", () => {
-  assert.match(general, /parseEmailAttachments\(body\.attachments\)/);
+  assert.match(general, /parseEmailAttachments\(contractorPdf\s*\?\s*\[contractorPdf\.attachment\]\s*:\s*body\.attachments\)/);
   assert.match(general, /attachment_manifest: manifest/);
   assert.match(general, /sameAttachmentManifest/);
   assert.match(general, /idempotencyKey: eventKey, attachments/);
