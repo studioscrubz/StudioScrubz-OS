@@ -112,6 +112,7 @@ export function PropertiesPage() {
       const searchable = [
         property.property_name,
         property.address,
+        property.address_line_2,
         property.city,
         property.zip,
         clientDisplayName(property.client),
@@ -277,9 +278,9 @@ export function PropertiesPage() {
         />
       </section>
 
-      <section className="mt-6 overflow-hidden rounded-2xl border border-[#143d1a]/10 bg-white shadow-[0_12px_34px_rgba(20,61,26,.05)]">
-        <div className="grid gap-3 border-b border-neutral-100 p-4 md:grid-cols-[minmax(240px,1fr)_180px_180px]">
-          <label>
+      <section className="mt-3 overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)]">
+        <div className="grid grid-cols-2 gap-1.5 border-b border-[var(--border)] p-2 md:grid-cols-[minmax(0,1fr)_180px_180px]">
+          <label className="col-span-2 md:col-span-1">
             <span className="sr-only">Search properties</span>
             <input
               type="search"
@@ -454,98 +455,37 @@ function PropertyTable({
   edit?: (property: PropertyWithClient) => void;
   archive?: (property: PropertyWithClient) => Promise<void>;
 }) {
+  const groups = new Map<string, {name:string; archived:boolean; rows:PropertyWithClient[]}>();
+  for (const property of properties) {
+    const key = property.client_id ?? "unassigned";
+    const group = groups.get(key);
+    if (group) group.rows.push(property);
+    else groups.set(key, {name:property.client_id ? clientDisplayName(property.client) : "Unassigned client", archived:!!property.client?.archived_at, rows:[property]});
+  }
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full min-w-[900px] text-left">
-        <thead>
-          <tr className="border-b border-neutral-100 bg-[#f8faf7] text-[10px] uppercase tracking-[.12em] text-neutral-500">
-            <th className="px-5 py-3">Property</th>
-            <th className="px-5 py-3">Client</th>
-            <th className="px-5 py-3">Type</th>
-            <th className="px-5 py-3">Location</th>
-            <th className="px-5 py-3 text-right">Actions</th>
-          </tr>
-        </thead>
-
-        <tbody>
-          {properties.map((property) => (
-            <tr
-              key={property.id}
-              className={`border-b border-neutral-100 last:border-0 ${
-                property.archived_at ? "bg-neutral-50/70" : ""
-              }`}
-            >
-              <td className="px-5 py-4">
-                <p className="text-sm font-extrabold text-[#143d1a]">
-                  {propertyDisplayName(property)}
-                </p>
-
-                {property.archived_at && (
-                  <span className="mt-2 inline-flex rounded-full bg-neutral-200 px-2 py-0.5 text-[10px] font-bold uppercase text-neutral-600">
-                    Archived
-                  </span>
-                )}
-              </td>
-
-              <td className="px-5 py-4">
-                <p className="text-sm font-semibold text-neutral-700">
-                  {clientDisplayName(property.client)}
-                </p>
-
-                {property.client?.archived_at && (
-                  <p className="mt-1 text-xs text-neutral-400">
-                    Archived client
-                  </p>
-                )}
-              </td>
-
-              <td className="px-5 py-4 text-sm text-neutral-600">
-                {property.property_type}
-              </td>
-
-              <td className="px-5 py-4">
-                <p className="text-sm text-neutral-700">
-                  {property.address}
-                  {property.address_line_2
-                    ? `, ${property.address_line_2}`
-                    : ""}
-                </p>
-
-                <p className="mt-1 text-xs text-neutral-500">
-                  {[property.city, property.state, property.zip]
-                    .filter(Boolean)
-                    .join(", ") || "—"}
-                </p>
-              </td>
-
-              <td className="px-5 py-4">
-                <div className="flex justify-end gap-2">
-                  {edit && <button
-                    type="button"
-                    onClick={() => edit(property)}
-                    className={actionClass}
-                  >
-                    Edit
-                  </button>}
-
-                  {archive && !property.archived_at && (
-                    <button
-                      type="button"
-                      disabled={archivingId === property.id}
-                      onClick={() => void archive(property)}
-                      className={`${actionClass} hover:border-red-200 hover:bg-red-50 hover:text-red-700 disabled:opacity-50`}
-                    >
-                      {archivingId === property.id
-                        ? "Archiving…"
-                        : "Archive"}
-                    </button>
-                  )}
+    <div className="space-y-2 p-2">
+      {[...groups.entries()].sort(([,a],[,b])=>a.name.localeCompare(b.name)).map(([key,group])=>(
+        <details key={key} open className="rounded-lg border border-[var(--border)] bg-[var(--surface)]">
+          <summary className="cursor-pointer px-3 py-2 text-sm font-bold text-[var(--brand-green)]">
+            {group.name} <span className="ml-1 text-xs font-medium text-[var(--muted)]">({group.rows.length} {group.rows.length===1?"property":"properties"}){group.archived?" · Archived client":""}</span>
+          </summary>
+          <div className="divide-y divide-[var(--border)] border-t border-[var(--border)]">
+            {[...group.rows].sort((a,b)=>[a.city,a.address,a.address_line_2,a.property_name].join(" ").localeCompare([b.city,b.address,b.address_line_2,b.property_name].join(" "),undefined,{numeric:true})).map(property=>(
+              <article key={property.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+                <div className="min-w-0 flex-1 basis-40">
+                  <p className="break-words text-xs font-bold text-[var(--brand-green)]">{propertyDisplayName(property)} {property.archived_at&&<span className="rounded bg-[var(--surface-elevated)] px-1 text-[10px] text-[var(--muted)]">Archived</span>}</p>
+                  <p className="break-words text-xs">{property.address}{property.address_line_2?", "+property.address_line_2:""}</p>
+                  <p className="text-[11px] text-[var(--muted)]">{[property.city,property.state,property.zip].filter(Boolean).join(", ")||"—"} · {property.property_type}</p>
                 </div>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+                <div className="flex shrink-0 gap-1">
+                  {edit&&<button type="button" onClick={()=>edit(property)} className={actionClass}>Edit</button>}
+                  {archive&&!property.archived_at&&<button type="button" disabled={archivingId===property.id} onClick={()=>void archive(property)} className={`${actionClass} hover:border-red-200 hover:bg-red-50 hover:text-red-700 disabled:opacity-50`}>{archivingId===property.id?"Archiving…":"Archive"}</button>}
+                </div>
+              </article>
+            ))}
+          </div>
+        </details>
+      ))}
     </div>
   );
 }
@@ -676,7 +616,7 @@ function toMessage(
 }
 
 const filterClass =
-  "h-11 w-full rounded-lg border border-neutral-200 bg-white px-3.5 text-sm text-neutral-700 outline-none transition focus:border-[#d4af37] focus:ring-2 focus:ring-[#d4af37]/15";
+  "min-h-9 min-w-0 w-full rounded-md border border-[var(--border)] bg-[var(--surface)] px-2 text-xs text-neutral-700 outline-none transition focus:border-[#d4af37] focus:ring-2 focus:ring-[#d4af37]/15";
 
 const actionClass =
-  "rounded-lg border border-neutral-200 px-3 py-2 text-xs font-bold text-[#143d1a] hover:bg-[#f3f6f2]";
+  "rounded-md border border-[var(--border)] px-2 py-1.5 text-xs font-bold text-[#143d1a] hover:bg-[#f3f6f2]";
