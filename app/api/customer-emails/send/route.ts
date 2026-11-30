@@ -1,3 +1,4 @@
+import { resolveBillingEmailSender } from "@/lib/email/senderProfiles";
 import {contractorInvoiceAttachment} from "@/lib/email/contractorInvoiceAttachment";
 import "server-only";
 import { sendWithResend } from "@/lib/email/resend";
@@ -47,7 +48,7 @@ export async function POST(request: Request) {
     const requestId = requiredText(body.requestId, "Request identifier", 100);
     if (!/^[a-zA-Z0-9-]{16,100}$/.test(requestId)) return Response.json({ error: "The email request identifier is invalid." }, { status: 400 });
 
-    const sender = await resolvePersonalEmailSender(profile, admin);
+    const sender = deliveryType === "Invoice" ? resolveBillingEmailSender() : await resolvePersonalEmailSender(profile, admin);
     let deliveryId = documentId;
     if (automaticAgreement) {
       const { data, error } = await admin.rpc("prepare_proposal_deposit_agreement_email", {
