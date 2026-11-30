@@ -1,4 +1,5 @@
 "use client";
+import { MetricCard } from "@/components/ui/MetricCard";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { getRevenueReport } from "@/lib/services/revenue";
@@ -148,7 +149,7 @@ function Report({ data }: { data: RevenueReport }) {
   const s = data.summary;
   return (
     <div id="revenue-report">
-      <section className="mt-7 grid grid-cols-2 gap-4 xl:grid-cols-8">
+      <section className="mt-3 grid grid-cols-2 gap-1 sm:grid-cols-4 xl:grid-cols-8">
         <Metric l="Collected Revenue" v={money(s.collected)} />
         <Metric l="Invoiced Revenue" v={money(s.invoiced)} />
         <Metric l="Outstanding Balance" v={money(s.outstanding)} />
@@ -476,12 +477,7 @@ function Panel({
   );
 }
 function Metric({ l, v }: { l: string; v: string | number }) {
-  return (
-    <article className="rounded-2xl border bg-white p-5">
-      <p className="text-xs font-bold uppercase text-neutral-500">{l}</p>
-      <p className="mt-4 text-2xl font-extrabold text-[#143d1a]">{v}</p>
-    </article>
-  );
+  return <MetricCard label={l} value={v}/>;
 }
 function Empty({ text }: { text: string }) {
   return (
