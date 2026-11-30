@@ -8,11 +8,33 @@ import {escapeEmailHtml} from "@/lib/email/studioScrubzTemplate";
 import {contractorContext,requireMaster,required,uuid,noCache,handleContractorError,ContractorAccessError,audited} from "@/lib/contractors/server";
 import {paymentProtection} from "@/lib/contractors/paymentProtectionServer";
 import {PAYMENT_AGREEMENT_VERSION,paymentAgreementTerms} from "@/lib/contractors/paymentAgreement";
+async function agreementPdf(state:Awaited<ReturnType<typeof paymentProtection>>,db:Awaited<ReturnType<typeof contractorContext>>["admin"],companyId:string,draftDays=7){
+ const a=state.agreement;
+ if(!a){
+ const logo=await sharp(await readFile(path.join(process.cwd(),"public/branding/studioscrubz-logo.png"))).resize(220,220,{fit:"contain",background:"#143d1a"}).flatten({background:"#143d1a"}).jpeg({quality:88}).toBuffer();
+ return Buffer.from(await brandedContractorAgreementPdfBytes(paymentAgreementTerms(state.company.name,draftDays),"DRAFT - NOT SIGNED\nStudioScrubz signature: __________________________\nAuthorized contractor signature: __________________________\nPrinted name: __________________________  Date: ______________",logo));
+ }
+ const signed=Boolean(a.partner_signed_at);
+ const signatures="StudioScrubz: "+a.studio_signer+" | "+a.studio_signed_at+"\nContractor: "+(a.partner_signer??"Awaiting signature")+" | "+(a.partner_signed_at??"Pending");
+ const logo=await sharp(await readFile(path.join(process.cwd(),"public/branding/studioscrubz-logo.png"))).resize(220,220,{fit:"contain",background:"#143d1a"}).flatten({background:"#143d1a"}).jpeg({quality:88}).toBuffer();
+ let pdf=Buffer.from(await brandedContractorAgreementPdfBytes(a.terms,signatures+(signed?"":"\n\nAuthorized contractor signature: __________________________\nPrinted name: __________________________  Date: ______________"),logo));
+ if(signed&&a.partner_user_id===null){const {data,error}=await db.storage.from("signed-agreements").download(`contractor-payment/${companyId}/${a.version}/signed.pdf`);if(error||!data)throw new ContractorAccessError("Executed PDF unavailable; email not sent.",409);pdf=Buffer.from(await data.arrayBuffer());}
+ return pdf;
+}
 export async function GET(request:Request){
  try{
  const ctx=await contractorContext();
  const companyId=ctx.type==="partner"?ctx.companyId:uuid(new URL(request.url).searchParams.get("companyId"));
- return noCache(await paymentProtection(ctx,companyId));
+ const state=await paymentProtection(ctx,companyId);
+ const params=new URL(request.url).searchParams;
+ if(params.get("format")==="pdf"){
+ requireMaster(ctx);
+ const days=Number(params.get("days")??7);
+ if(![7,15,30,45].includes(days))throw new ContractorAccessError("Invalid payment terms.",400);
+ const pdf=await agreementPdf(state,ctx.admin,companyId,days);
+ return new Response(new Uint8Array(pdf),{headers:{"Content-Type":"application/pdf","Content-Disposition":'inline; filename="StudioScrubz_Contractor_Agreement.pdf"',"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"}});
+ }
+ return noCache(state);
  }catch(e){return handleContractorError(e);}
 }
 export async function POST(request:Request){
@@ -38,11 +60,8 @@ export async function POST(request:Request){
  if(contactError)throw contactError;
  const email=required(contact.agreements_email||contact.contact_email,"contractor email",320);
  if(input.recipient!==email)throw new ContractorAccessError("Recipient changed; reload and review before sending.",409);
- const a=state.agreement, signed=Boolean(a.partner_signed_at);
- const signatures="StudioScrubz: "+a.studio_signer+" | "+a.studio_signed_at+"\nContractor: "+(a.partner_signer??"Awaiting signature")+" | "+(a.partner_signed_at??"Pending");
- const logo=await sharp(await readFile(path.join(process.cwd(),"public/branding/studioscrubz-logo.png"))).resize(220,220,{fit:"contain",background:"#143d1a"}).flatten({background:"#143d1a"}).jpeg({quality:88}).toBuffer();
- let pdf=Buffer.from(await brandedContractorAgreementPdfBytes(a.terms,signatures+(signed?"":"\n\nAuthorized contractor signature: __________________________\nPrinted name: __________________________  Date: ______________"),logo));
- if(signed&&a.partner_user_id===null){const {data,error}=await db.storage.from("signed-agreements").download(`contractor-payment/${companyId}/${a.version}/signed.pdf`);if(error||!data)throw new ContractorAccessError("Executed PDF unavailable; email not sent.",409);pdf=Buffer.from(await data.arrayBuffer());}
+ const a=state.agreement,signed=Boolean(a.partner_signed_at);
+ const pdf=await agreementPdf(state,db,companyId);
  const message=signed?"Attached is the mutually signed StudioScrubz contractor agreement for your records.":"Please review the attached StudioScrubz contractor agreement and sign all required sections and return the completed PDF by replying directly to this email. The agreement remains pending until management verifies all signatures. Existing accepted work retains its agreed compensation and payment terms.";
  const delivery=await sendResendEmail({recipientEmail:email,subject:signed?"StudioScrubz — Signed Contractor Agreement":"StudioScrubz — Contractor Service Agreement",text:message,html:"<p>"+escapeEmailHtml(message)+"</p>",idempotencyKey:randomUUID(),replyTo:"info@studioscrubz.com",contractorAgreementDelivery:true,attachments:[{filename:"StudioScrubz_Contractor_Agreement.pdf",content:pdf.toString("base64"),contentType:"application/pdf"}]});
  await audited(ctx,{companyId,type:"Payment Agreement Emailed",detail:{recipient:email,providerId:delivery.id,version:a.version,signed}});
