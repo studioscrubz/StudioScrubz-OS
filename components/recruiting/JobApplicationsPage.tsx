@@ -105,6 +105,21 @@ function ApplicationCard({ application, busy, save }: { application: JobApplicat
       {isCurrent ? <><Detail title="Relevant experience" text={application.relevant_experience_boolean ? "Yes" : "No"}/>{application.opening_identifier!=="scrub-tech"&&<Detail title="Contact interests" text={(application.contact_interests ?? []).join("\n")}/>}</> : <><Detail title="Experience" text={application.relevant_experience ?? "Not provided"}/><Detail title="Networks" text={application.reachable_networks ?? "Not provided"}/>{application.weekly_availability && <Detail title="Weekly availability" text={application.weekly_availability}/>}</>}
       <Detail title="Why they’re a fit" text={application.fit_reason}/>
     </div>
+    <details className="mt-4 rounded-lg border p-4 text-sm">
+      <summary className="cursor-pointer font-bold text-[#143d1a]">Mailing address and references</summary>
+      <div className="mt-3 grid gap-4 md:grid-cols-2">
+        <Detail title="Mailing address" text={application.mailing_address ? [
+          [application.mailing_address.street, application.mailing_address.unit].filter(Boolean).join(", "),
+          `${application.city}, ${application.mailing_address.state} ${application.mailing_address.postalCode}`,
+        ].join("\n") : "Not provided"}/>
+        <div className="space-y-3">
+          {application.applicant_references?.length ? application.applicant_references.map((reference, index) =>
+            <Detail key={index} title={`Reference ${index + 1} · ${reference.type}`}
+              text={[reference.name, reference.relationship, reference.phone, reference.email].filter(Boolean).join("\n")}/>
+          ) : <Detail title="References" text="Not provided"/>}
+        </div>
+      </div>
+    </details>
     {application.status==="Selected"&&application.opening_identifier==="scrub-tech"&&(
       <a className="mt-4 inline-block rounded-lg border border-[#143d1a] px-4 py-2 text-sm font-semibold text-[#143d1a]" href={`/employees/onboarding?application=${encodeURIComponent(application.id)}`}>
         Start Employee Onboarding
