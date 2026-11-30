@@ -1,6 +1,6 @@
 "use client";
 import { PageHeader } from "@/components/layout/PageHeader";
-import { MetricCard } from "@/components/ui/MetricCard";
+
 import {useCallback,useEffect,useMemo,useState} from "react";
 import {ONBOARDING_FOLLOW_UP,ONBOARDING_STEPS} from "@/lib/onboarding/steps";
 
@@ -52,11 +52,11 @@ export default function EmployeeOnboarding(){
  const counts=useMemo(()=>{
   const cases=data?.cases??[];
   return [
-   ["Pending Invitations",cases.filter(c=>c.status==="draft").length],
-   ["Paperwork / Training",cases.filter(c=>["invited","in_progress","ready_for_review"].includes(c.status)).length],
-   ["Awaiting Approval",cases.filter(c=>c.status!=="completed"&&c.status!=="canceled"&&c.candidate_ack_at&&data?.screenings.some(s=>s.employee_id===c.employee_id&&s.status==="cleared")&&ONBOARDING_STEPS.every(([code])=>data?.steps.some(s=>s.case_id===c.id&&s.code===code&&s.completed_at))).length],
-   ["Ready for Assignment",cases.filter(c=>c.status==="completed").length],
-   ["Active Hires With Follow-up",cases.filter(c=>c.status==="completed"&&ONBOARDING_FOLLOW_UP.some(([code])=>!data?.followUp.some(item=>item.case_id===c.id&&item.code===code&&item.completed_at))).length],
+   ["Pending",cases.filter(c=>c.status==="draft").length],
+   ["Training",cases.filter(c=>["invited","in_progress","ready_for_review"].includes(c.status)).length],
+   ["Approval",cases.filter(c=>c.status!=="completed"&&c.status!=="canceled"&&c.candidate_ack_at&&data?.screenings.some(s=>s.employee_id===c.employee_id&&s.status==="cleared")&&ONBOARDING_STEPS.every(([code])=>data?.steps.some(s=>s.case_id===c.id&&s.code===code&&s.completed_at))).length],
+   ["Ready",cases.filter(c=>c.status==="completed").length],
+   ["Follow-up",cases.filter(c=>c.status==="completed"&&ONBOARDING_FOLLOW_UP.some(([code])=>!data?.followUp.some(item=>item.case_id===c.id&&item.code===code&&item.completed_at))).length],
   ] as const;
  },[data]);
  async function execute(body:Record<string,unknown>,success:string){
@@ -78,8 +78,8 @@ export default function EmployeeOnboarding(){
   {loading&&<p>Loading onboarding…</p>}
   {error&&<p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-red-800">{error}</p>}
   {notice&&<p role="status" className="rounded-lg border border-green-200 bg-green-50 p-3 text-green-900">{notice}</p>}
-  <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-   {counts.map(([title,count])=><MetricCard key={title} label={title} value={count}/>)}
+  <div className="grid grid-cols-5 divide-x divide-[var(--border)] rounded-xl border border-[var(--border)] bg-[var(--surface)] py-2">
+   {counts.map(([title,count])=><div key={title} className="min-w-0 px-1 text-center"><p className="text-lg font-bold text-[var(--brand-green)]">{count}</p><p className="text-[11px] leading-tight text-[var(--muted)]">{title}</p></div>)}
   </div>
   <section className="rounded-2xl border bg-[var(--surface)] p-5 space-y-4">
    <h2 className="text-lg font-bold">Start new employee onboarding</h2>
