@@ -23,9 +23,6 @@ export function NewHirePacket({ position, hourlyRate, minimumShiftHours, documen
           ? <a className="font-semibold underline" href={`${downloadBase}?document=${key}`}>{packetDocuments[key]}</a>
           : packetDocuments[key]}</li>)}
       </ul> : <p>Your hiring manager will provide your employment documents separately.</p>}
-      {!documents.includes("handbook") && <p className="mt-2 text-sm text-neutral-600">
-        The employee handbook has yet to be added to this packet. Ask your hiring manager for the current copy.
-      </p>}
       <h4 className="mt-3 font-semibold">Blank employment forms</h4>
       <ul className="list-disc pl-5">
         {Object.entries(blankForms).map(([file, label]) => <li key={file}>{downloadBase
