@@ -21,7 +21,7 @@ export async function POST(request:Request){
  requireMaster(ctx);
  if(input.consent!==true)throw new ContractorAccessError("Electronic signature consent required.",400);
  const signer=required(input.signer,"authorized signer",160),days=Number(input.days);
- if(!Number.isInteger(days)||days<1||days>45)throw new ContractorAccessError("Payment terms must be 1–45 days.",400);
+ if(![7,15,30,45].includes(days))throw new ContractorAccessError("Choose Net 7, 15, 30 or 45.",400);
  const {error}=await db.from("contractor_payment_agreements").insert({company_id:companyId,version:PAYMENT_AGREEMENT_VERSION,terms:paymentAgreementTerms(state.company.name,days),payment_days:days,issued_by:ctx.userId,studio_signer:signer});
  if(error)throw error;
  await audited(ctx,{companyId,type:"Payment Agreement Issued",detail:{version:PAYMENT_AGREEMENT_VERSION}});
