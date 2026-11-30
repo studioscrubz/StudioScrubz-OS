@@ -515,8 +515,18 @@ export function SchedulePage({ scheduledJobIds, scheduledClientIds, initialDate 
           )}{" "}
           {view === "Week" && (
             <div className="mt-3 min-w-0">
-              <div className="mb-2 grid grid-cols-7 divide-x divide-[var(--border)] rounded-xl border border-[var(--border)] bg-[var(--surface)] sm:hidden" aria-label="Week at a glance">{week.map(date=><button key={date} type="button" aria-pressed={date===selectedDate} onClick={()=>setSelectedDate(date)} className={`min-w-0 px-0.5 py-2 text-center ${date===selectedDate?"bg-[var(--brand-green)] text-white":"text-[var(--brand-green)]"}`}><span className="block text-[10px]">{new Date(`${date}T12:00:00`).toLocaleDateString("en-US",{weekday:"short"})}</span><strong className="block text-sm">{Number(date.slice(8))}</strong><span className="block text-[10px]">{dated.filter(event=>event.date===date).length}</span></button>)}</div>
-              <div className="sm:hidden"><Day date={selectedDate} events={dated.filter(event=>event.date===selectedDate)} openJob={setDetail} openInternal={setInternalDetail}/></div>
+              <div className="mb-2 grid grid-cols-7 divide-x divide-[var(--border)] rounded-xl border border-[var(--border)] bg-[var(--surface)] sm:hidden" aria-label="Week at a glance">
+                {week.map(date=><a key={date} href={`#week-day-${date}`} aria-label={`Jump to ${pretty(date)}`} className={`min-w-0 px-0.5 py-2 text-center ${date===today()?"bg-[var(--brand-green)] text-white":"text-[var(--brand-green)]"}`}><span className="block text-[10px]">{new Date(`${date}T12:00:00`).toLocaleDateString("en-US",{weekday:"short"})}</span><strong className="block text-sm">{Number(date.slice(8))}</strong><span className="block text-[10px]">{dated.filter(event=>event.date===date).length}</span></a>)}
+              </div>
+              <div className="space-y-2 sm:hidden" aria-label="Full weekly agenda">
+                {week.map(date=>{
+                  const dayEvents=dated.filter(event=>event.date===date).sort(byEventTime);
+                  return <section key={date} id={`week-day-${date}`} className="scroll-mt-20 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-2">
+                    <h2 className="flex items-center justify-between gap-2 text-xs font-bold text-[var(--brand-green)]">{pretty(date)}<span className="text-[11px] font-medium text-[var(--muted)]">{dayEvents.length} {dayEvents.length===1?"event":"events"}</span></h2>
+                    {dayEvents.length?<div className="mt-1.5 space-y-1.5">{dayEvents.map(event=><EventCard key={`${event.kind}-${event.id}`} event={event} openJob={setDetail} openInternal={setInternalDetail}/>)}</div>:<p className="mt-1 text-[11px] text-[var(--muted)]">No scheduled events</p>}
+                  </section>;
+                })}
+              </div>
               <div className="hidden overflow-x-auto sm:block"><div className="grid min-w-[840px] grid-cols-7 gap-0 overflow-hidden rounded-xl border border-[#143d1a]/20">
                 {week.map((date) => (
                   <Day
