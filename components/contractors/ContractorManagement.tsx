@@ -41,7 +41,7 @@ const input="mt-1 w-full rounded-lg border border-neutral-300 bg-white p-2.5 tex
 const button="rounded-lg bg-[#143d1a] px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50";
 const secondary="rounded-lg border border-[#143d1a]/30 bg-white px-3 py-2 text-sm font-semibold text-[#143d1a]";
 const ContractorCalendar=dynamic(()=>import("@/components/jobs/SchedulePage").then(module=>module.SchedulePage),{loading:()=> <p role="status">Loading contractor calendar…</p>});
-const titles:Record<ContractorView,string>={dashboard:"Contractor Dashboard",companies:"Contractors",opportunities:"Job Opportunities",jobs:"Scheduled Jobs",messages:"Contractor Communications"};
+const titles:Record<ContractorView,string>={dashboard:"Contractor Dashboard",companies:"Contractor Directory",opportunities:"Job Opportunities",jobs:"Scheduled Jobs",messages:"Contractor Communications"};
 function matchesOpportunityView(opportunity:Opportunity,view:ContractorView){
  const accepted=Boolean(opportunity.linked_job_id)||["Accepted","Crew Assignment"].includes(opportunity.status);
  return view==="jobs"?accepted:view==="opportunities"?!accepted:true;
@@ -289,8 +289,8 @@ export function ContractorManagement({view}: {view:ContractorView}){
    {!dashboardCompanies.length&&<p className="p-4 text-sm text-neutral-500">No active contractors to report.</p>}</div>
    <h2 className="text-lg font-extrabold">Recent opportunities</h2><OpportunityTable rows={allOpportunities.slice(0,20)} companies={companies}/></>}
   {view==="companies"&&<section className="grid gap-5 lg:grid-cols-2">
-   <Panel title="Active contractor directory"><div className="space-y-4">
-    {(["Residential","Commercial"] as const).map(division=><section key={division}><h3 className="mb-2 font-extrabold text-[#143d1a]">{division} Contractors</h3><div className="space-y-2">
+   <Panel title="Active contracting partners"><div className="space-y-4">
+    {(["Residential","Commercial"] as const).map(division=><section key={division}><h3 className="mb-2 font-extrabold text-[#143d1a]">{division} Contracting Partners</h3><div className="space-y-2">
     {data?.directory.filter(entry=>companies.find(company=>company.id===entry.companyId)?.contractor_division===division).map(entry=><div key={entry.clientId} className="rounded-lg border bg-white p-3">
      <button type="button" className="block w-full text-left hover:text-[#143d1a]" onClick={()=>{setManagedCompanyId(entry.companyId);setCompanyId(entry.companyId);}}>
       <b>{entry.name}</b><small className="block text-neutral-500">{[entry.contactName,entry.email,entry.phone].filter(Boolean).join(" · ")}</small>
@@ -305,7 +305,7 @@ export function ContractorManagement({view}: {view:ContractorView}){
     {!data?.directory.some(entry=>companies.find(company=>company.id===entry.companyId)?.contractor_division===division)&&<p className="text-sm text-neutral-500">No active {division.toLowerCase()} contractors.</p>}
    </div></section>)}
    </div></Panel>
-   <Panel title="Create contractor company"><form className="space-y-3" onSubmit={async e=>{e.preventDefault();const r=await run("createCompany",{name:companyName,email:companyEmail,contactName:companyContact,contractorDivision:newCompanyDivision});if(r){setCompanyName("");setCompanyEmail("");setCompanyContact("");setCompanyId(r.companyId);}}}>
+   <Panel title="Create contracting partner"><form className="space-y-3" onSubmit={async e=>{e.preventDefault();const r=await run("createCompany",{name:companyName,email:companyEmail,contactName:companyContact,contractorDivision:newCompanyDivision});if(r){setCompanyName("");setCompanyEmail("");setCompanyContact("");setCompanyId(r.companyId);}}}>
     <Field label="Company name" value={companyName} set={setCompanyName} required/>
     <Field label="Primary email" value={companyEmail} set={setCompanyEmail} type="email" required/>
     <Field label="Primary contact" value={companyContact} set={setCompanyContact}/>
@@ -735,7 +735,7 @@ function CompactAccessList({title,count,children}:{title:string;count:number;chi
   <div className="divide-y border-t">{count?children:<p className="py-2 text-xs text-neutral-600">No records yet.</p>}</div>
  </details>;
 }
-function Panel({title,children}:{title:string;children:React.ReactNode}){return <section className="rounded-xl border bg-white p-4 shadow-sm"><h2 className="mb-4 text-lg font-extrabold text-[#143d1a]">{title}</h2>{children}</section>}
+function Panel({title,children}:{title:string;children:React.ReactNode}){return <section className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-2.5"><h2 className="mb-2 text-sm font-bold text-[var(--brand-green)]">{title}</h2>{children}</section>}
 function Field({label,value,set,type="text",required=false}:{label:string;value:string;set:(v:string)=>void;type?:string;required?:boolean}){return <label className="block text-sm font-semibold">{label}<input required={required} type={type} min={type==="number"?0:undefined} step={type==="number"?"any":undefined} value={value} onChange={e=>set(e.target.value)} className={input}/></label>}
 function NumberField({label,value,set}:{label:string;value:number;set:(v:number)=>void}){return <label className="text-sm font-semibold">{label}<input type="number" min="0.1" step="0.1" value={value} onChange={e=>set(Number(e.target.value))} className={input}/></label>}
 function OpportunityTable({rows,companies,select}:{rows:Opportunity[];companies:Company[];select?:(id:string)=>void}){

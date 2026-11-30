@@ -8,13 +8,13 @@ export async function proxy(request: NextRequest) {
   if (isPartnerHost(hostname)) {
     const destination = request.nextUrl.clone();
     if (pathname === "/") return updateSession(request, { partnerEntry: true });
-    if (["/login", "/activate", "/reset-password", "/brava"].includes(pathname)) {
+    if (["/login", "/activate", "/reset-password", "/brava", "/apply"].includes(pathname)) {
       destination.pathname = `/contractor${pathname}`;
       const response = NextResponse.rewrite(destination);
       response.headers.set("Referrer-Policy", "no-referrer");
       return response;
     }
-    if (["/contractor", "/contractor/", "/contractor/login", "/contractor/activate", "/contractor/reset-password", "/contractor/brava",
+    if (["/contractor", "/contractor/", "/contractor/login", "/contractor/activate", "/contractor/reset-password", "/contractor/brava", "/contractor/apply", "/api/contractors/network",
       "/api/contractors", "/api/contractors/session", "/api/contractors/invitations", "/api/contractors/brava-otp", "/api/contractors/files", "/api/contractors/completion-photos"].includes(pathname)) {
       const response = NextResponse.next();
       response.headers.set("Referrer-Policy", "no-referrer");
@@ -26,7 +26,7 @@ export async function proxy(request: NextRequest) {
     }
     return new NextResponse("Not Found", { status: 404 });
   }
-  if (hostname === "app.studioscrubz.com" && ["/contractor", "/contractor/login", "/contractor/activate", "/contractor/reset-password"].includes(pathname)) {
+  if (hostname === "app.studioscrubz.com" && ["/contractor", "/contractor/login", "/contractor/activate", "/contractor/reset-password", "/contractor/apply"].includes(pathname)) {
     const destination = new URL(request.nextUrl.pathname.slice("/contractor".length) || "/", `https://${PARTNER_HOST}`);
     destination.search = request.nextUrl.search;
     return NextResponse.redirect(destination);
