@@ -8,7 +8,7 @@ export async function GET(request: Request) {
     const caseId = id(new URL(request.url).searchParams.get("caseId"));
     const { data, error } = await admin.storage.from(packetBucket).list(caseId);
     if (error) throw error;
-    return Response.json({ documents: packetDocumentKeys.filter(key => data.some(file => file.name === key + ".pdf")) }, { headers: noStore });
+    return Response.json({ documents: packetDocumentKeys.filter(key => key === "handbook" || data.some(file => file.name === key + ".pdf")) }, { headers: noStore });
   } catch (error) {
     return responseError(error);
   }
