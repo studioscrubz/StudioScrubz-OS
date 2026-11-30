@@ -71,8 +71,8 @@ async function logoImage():Promise<Uint8Array|null>{
  });
 }
 
-export async function invoicePdfBytes(invoice:InvoiceWithRelations):Promise<Uint8Array>{
- const logo=await logoImage();
+export async function invoicePdfBytes(invoice:InvoiceWithRelations,serverLogo?:Uint8Array):Promise<Uint8Array>{
+ const logo=serverLogo??await logoImage();
  const streams:string[]=[];
  let commands="";
  let y=610;
