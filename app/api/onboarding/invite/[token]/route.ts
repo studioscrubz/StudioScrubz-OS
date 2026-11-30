@@ -1,4 +1,5 @@
 import "server-only";
+import {handbookFilename,readHandbook} from "@/lib/onboarding/handbook";
 import {readFile} from "node:fs/promises";
 import path from "node:path";
 import {createSupabaseAdminClient} from "@/lib/supabase/admin";
@@ -33,13 +34,17 @@ export async function GET(request:Request,{params}:{params:Promise<{token:string
   const document=query.get("document");
   if(document!==null){
    if(!isPacketDocument(document))throw new OnboardingError("Document not found.",404);
+   if(document==="handbook"){
+    const pdf=await readHandbook(admin,caseRow.id);
+    return new Response(new Uint8Array(pdf),{headers:{...noStore,"Content-Type":"application/pdf","Content-Disposition":`inline; filename="${handbookFilename}"`,"X-Content-Type-Options":"nosniff"}});
+   }
    const {data,error}=await admin.storage.from(packetBucket).download(`${caseRow.id}/${document}.pdf`);
    if(error||!data)throw new OnboardingError("Document unavailable.",404);
    return new Response(data,{headers:{...noStore,"Content-Type":"application/pdf","Content-Disposition":`attachment; filename="${document}.pdf"`,"X-Content-Type-Options":"nosniff"}});
   }
   const {data:files,error:filesError}=await admin.storage.from(packetBucket).list(caseRow.id);
   if(filesError)throw filesError;
-  const documents=packetDocumentKeys.filter(key=>files.some(file=>file.name===key+".pdf"));
+  const documents=packetDocumentKeys.filter(key=>key === "handbook" || files.some(file=>file.name===key+".pdf"));
   return Response.json({position:caseRow.position,hourlyRate:caseRow.hourly_rate,
    minimumShiftHours:caseRow.minimum_shift_hours,documents,acknowledged:!!caseRow.candidate_ack_at},
    {headers:noStore});
