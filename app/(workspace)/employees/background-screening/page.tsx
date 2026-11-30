@@ -134,7 +134,9 @@ hr@studioscrubz.com`;
   {loading?<p>Loading employees…</p>:<>
    {error&&<div role="alert" className="rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-800">{error}</div>}
    {message&&<div role="status" className="rounded-lg border border-green-300 bg-green-50 p-3 text-sm">{message}</div>}
-   <section className="rounded-xl border bg-white p-5 space-y-4">
+   <details className="rounded-xl border bg-white p-5">
+    <summary className="cursor-pointer font-bold text-green-950">Employee screening details</summary>
+    <div className="mt-4 space-y-4">
     <label className="block text-sm font-semibold">Employee
      <select className="mt-2 block w-full rounded-lg border p-3" value={employeeId} onChange={e=>{setEmployeeId(e.target.value);setTarget(null);setError("");}}>
       {employees.map(e=><option key={e.id} value={e.id}>{e.first_name} {e.last_name} — {e.job_title||e.department}</option>)}
@@ -183,8 +185,7 @@ hr@studioscrubz.com`;
       </>:<p className="text-sm text-neutral-600">This screening workflow is complete or closed. Contact the Master Admin for correction procedures.</p>}
      </div>
     </>}
-   </section>
-   <section className="rounded-xl border bg-white p-5">
+   <section className="border-t pt-4">
     <h2 className="font-bold text-green-950">Screening Activity</h2>
     <p className="mt-1 text-xs text-neutral-500">Restricted audit history; no report contents stored.</p>
     <ul className="mt-3 space-y-2 text-sm">
@@ -195,7 +196,10 @@ hr@studioscrubz.com`;
        </li>)}
      {!events.some(e=>e.employee_id===employeeId)&&<li className="text-neutral-500">No activity recorded yet.</li>}
     </ul>
+
    </section>
+    </div>
+   </details>
    <p className="text-xs text-neutral-500">Legal note: Screening requires appropriate standalone disclosure, authorization, and any applicable federal/California fair-chance and adverse-action procedure. This screen does not collect consent or order reports.</p>
   </>}
  </main>;

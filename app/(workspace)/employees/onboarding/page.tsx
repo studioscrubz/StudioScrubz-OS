@@ -129,8 +129,9 @@ export default function EmployeeOnboarding(){
     {busy?"Processing…":"Start Onboarding"}
    </button>
   </section>
-  <section className="rounded-2xl border bg-white p-5 space-y-4">
-   <h2 className="text-lg font-bold">Manage employee onboarding</h2>
+  <details className="rounded-2xl border bg-white p-5">
+   <summary className="cursor-pointer text-lg font-bold">Manage employee onboarding</summary>
+   <div className="mt-4 space-y-4">
    <label className="block text-sm">Employee
     <select value={selected?.id??""} onChange={e=>setChosen(e.target.value)} className="mt-1 w-full rounded-lg border p-3">
      {!data?.cases.length&&<option value="">No onboarding cases yet</option>}
@@ -217,6 +218,7 @@ export default function EmployeeOnboarding(){
      })}
     </div>
    </>}
-  </section>
+   </div>
+  </details>
  </main>;
 }
