@@ -1,4 +1,3 @@
-begin;
 create table if not exists public.partner_network_applications (
  id uuid primary key default gen_random_uuid(),
  company_name text not null check (char_length(company_name) between 1 and 200),
@@ -37,4 +36,3 @@ begin
 end; $$;
 revoke all on function public.consume_partner_network_rate_limit(text) from public,anon,authenticated;
 grant execute on function public.consume_partner_network_rate_limit(text) to service_role;
-commit;
