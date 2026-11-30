@@ -35,7 +35,7 @@ test("canonical and legacy routes retain the management-only permission", () => 
 });
 
 test("workspace wording, opening category, subtitle, and future filters are present", () => {
-  assert.match(management, />Applications<\/h1>/);
+  assert.match(management, /<PageHeader[^>]*title="Applications"/);
   assert.match(management, /Review and manage employment and independent-contractor applications\./);
   for (const category of ["All Applications", "Lead/Sales", "Scrub Tech", "Administration"]) assert.ok(management.includes(category));
   assert.match(management, /"lead-generator":[\s\S]*type: "Lead\/Sales"/);
