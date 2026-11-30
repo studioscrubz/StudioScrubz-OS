@@ -1,4 +1,5 @@
 "use client";
+import {PaymentProtection} from "@/components/contractors/PaymentProtection";
 import {contractorServiceScope,type ContractorScopeCatalog} from "@/lib/contractors/scopeCatalog";
 import { contractorPropertyConditions, contractorPropertyTypes, contractorScopeOptions, editableContractorRequestStatuses, type ContractorJobOptions, type ContractorPropertyType, type ContractorRequestOptions, type ContractorPropertyAddress } from "@/lib/contractors/jobOptions";
 import type { ContractorScheduledJob } from "@/lib/contractors/scheduledJobs";
@@ -163,7 +164,8 @@ export function ContractorPortal(){
    <div className="flex flex-wrap gap-2">{(["dashboard","calendar","submit","jobs","messages","company"] as Tab[]).map(t=><button key={t} className={tab===t?primary:secondary} onClick={()=>{if(t==="submit"&&editing)resetJobForm();if(t==="jobs")setOpportunityId("");setTab(t);}}>{({dashboard:"Dashboard",calendar:"Availability Calendar",submit:"Submit New Job",jobs:"My Requests & Jobs",messages:"Messages",company:"Company Profile"} as Record<Tab,string>)[t]}</button>)}</div>
    {error&&<p role="alert" className="rounded-xl border border-red-300 bg-red-50 p-4 text-red-800">{error}</p>}
    {notice&&<p role="status" className="rounded-xl border border-green-200 bg-green-50 p-4 text-[#143d1a]">{notice}</p>}
-   {!data&&<p>Company membership is not active. Contact StudioScrubz Operations to request access.</p>}
+   {data&&(tab==="company"||tab==="dashboard")&&<PaymentProtection companyId={data.company.id} companyName={data.company.name} partner canSign={data.role==="Company Admin"}/>}
+    {!data&&<p>Company membership is not active. Contact StudioScrubz Operations to request access.</p>}
    {data&&tab==="calendar"&&<ContractorAvailabilityCalendar
     requestDurationMinutes={estimatedDurationMinutes}
     onChoose={(date,time)=>{

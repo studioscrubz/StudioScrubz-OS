@@ -1,4 +1,5 @@
 "use client";
+import {PaymentProtection} from "@/components/contractors/PaymentProtection";
 import {ContractorRecurringSchedule} from "./ContractorRecurringSchedule";
 import {contractorBookingFrequency} from "@/lib/contractors/bookingFrequency";
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
@@ -350,7 +351,7 @@ export function ContractorManagement({view}: {view:ContractorView}){
    {selectedCompany&&<Panel title={`Manage ${selectedCompany.name}`}><div id="contractor-manage-details" className="scroll-mt-16 space-y-3 text-sm">
     <button type="button" className={secondary} onClick={()=>setManagedCompanyId("")}>Close manage panel</button>
     <p>Contact: {selectedCompany.contact_name||"Not supplied"}</p><p>Email: {selectedCompany.contact_email}</p><p>Terms: {selectedCompany.payment_terms||"Not specified"}</p>
-    <p><b>Company documents:</b></p>
+    <PaymentProtection key={selectedCompany.id} companyId={selectedCompany.id} companyName={selectedCompany.name} master={profile?.role==="Master Admin"}/><p><b>Company documents:</b></p>
     {data?.documents.filter(d=>d.company_id===selectedCompany.id&&!d.opportunity_id).map(d=><a key={d.id} className="mr-3 text-sm text-[#143d1a] underline" href={`/api/contractors/files?id=${d.id}`}>{d.file_name} ({d.category})</a>)}
 
     <p>Status: <b>{selectedCompany.status}</b></p>

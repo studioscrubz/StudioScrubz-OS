@@ -1,3 +1,4 @@
+import {requirePaymentProtection} from "@/lib/contractors/paymentProtectionServer";
 import { isLjContractor } from "@/lib/email/ljDeliveryPolicy";
 import {contractorServiceScope,starbucksScope,type ContractorScopeCatalog} from "@/lib/contractors/scopeCatalog";
 import {contractorBookingFrequency} from "@/lib/contractors/bookingFrequency";
@@ -852,7 +853,8 @@ export async function POST(request:Request){
   if(action==="scheduleRecurringVisits"){
    requireInternal(ctx);
    const opp=await internalOpportunity(ctx,uuid(input.opportunityId));
-   const dates=input.dates;
+   await requirePaymentProtection(ctx,opp.company_id);
+    const dates=input.dates;
    const frequency=contractorBookingFrequency(opp.request_options?.bookingFrequency);
    if(frequency==="One-Time"||!Array.isArray(dates)||dates.length<2||dates.length>366||
     dates.some(date=>typeof date!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(date)))
@@ -869,6 +871,7 @@ export async function POST(request:Request){
    requireInternal(ctx);
    const opp=await internalOpportunity(ctx,uuid(input.opportunityId));
    if(action==="accept"&&opp.linked_job_id)return noCache({jobId:opp.linked_job_id});
+    if(action==="accept")await requirePaymentProtection(ctx,opp.company_id);
    if(!["New Opportunity","Information Requested","Negotiating","Awaiting Approval"].includes(opp.status))
     throw new ContractorAccessError("Opportunity has already been decided.",409);
    const reason=optional(input.reason,2000);
