@@ -42,6 +42,14 @@ test("staff routes resolve authenticated personal identities without browser sen
   assert.doesNotMatch(clientService, /\bfrom\s*:|senderProfile/i);
 });
 
+test("invoice and payment emails use the billing department signature", async () => {
+  const contractorRoute = await read("app/api/contractors/route.ts");
+  assert.match(registry, /StudioScrubz Billing Department/);
+  assert.match(communications, /communicationType === "Invoice" \|\| communicationType === "Payment Reminder"\s+\? resolveBillingEmailSender\(\)/);
+  assert.match(transactional, /deliveryType === "Invoice" \? resolveBillingEmailSender\(\)/);
+  assert.match(contractorRoute, /const sender=resolveBillingEmailSender\(\)/);
+});
+
 test("users edit their own signatures and only Master Admins can designate senders", async () => {
   const settings = await read("app/api/settings/personal-email/route.ts");
   assert.match(settings, /user_id: profile\.id, signature: body\.signature\.trim\(\)/);
@@ -50,7 +58,7 @@ test("users edit their own signatures and only Master Admins can designate sende
 });
 
 test("specialized production workflows use registry identities", () => {
-  assert.match(deposit, /resolveEmailSenderProfile\("postConstructionDeposit"\)/);
+  assert.match(deposit, /resolveBillingEmailSender\(\)/);
   assert.match(contractorInvitations, /const sender=resolveEmailSenderProfile\("contractorInvitation"\)/);
   assert.doesNotMatch(contractorInvitations, /resolvePersonalEmailSender|PersonalEmailSetupError/);
   assert.match(careers, /resolveEmailSenderProfile\("careers"\),replyTo:clean\.email/);

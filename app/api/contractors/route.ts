@@ -17,7 +17,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { calculateProfitability } from "@/lib/pricing/profitability";
 import { validateProfitabilitySettings } from "@/lib/pricing/profitabilitySettings";
 import type { TravelProjection } from "@/types/profitability";
-import { PersonalEmailSetupError, resolvePersonalEmailSenderById } from "@/lib/email/personalSender";
+import { resolveBillingEmailSender } from "@/lib/email/senderProfiles";
 import { sendContractorWelcome } from "@/lib/email/contractorWelcome";
 import { sendResendEmail } from "@/lib/email/resend";
 import { escapeEmailHtml } from "@/lib/email/studioScrubzTemplate";
@@ -1016,10 +1016,8 @@ export async function POST(request:Request){
    if(ce||!company?.contact_email)throw new ContractorAccessError("Contractor email is unavailable.",409);
    const invoicePdf=await contractorInvoiceAttachment(db,invoice.id);
    if(!invoicePdf)throw new ContractorAccessError("Contractor invoice PDF unavailable.",409);
-   const message=`Payment follow-up for invoice ${invoice.invoice_number}. Outstanding balance: ${outstanding.toFixed(2)}. Due date: ${invoice.due_date??"not specified"}. Please contact StudioScrubz Operations with payment questions.`;
-   let sender;
-   try{sender=await resolvePersonalEmailSenderById(ctx.userId,db);}
-   catch(error){if(error instanceof PersonalEmailSetupError)throw new ContractorAccessError(error.message,error.status);throw error;}
+   const message=`Payment follow-up for invoice ${invoice.invoice_number}. Outstanding balance: ${outstanding.toFixed(2)}. Due date: ${invoice.due_date??"not specified"}. Please reply to StudioScrubz Billing with payment questions.`;
+   const sender=resolveBillingEmailSender();
    let sent;
    try{
     sent=await sendResendEmail({recipientEmail:invoicePdf.recipient,invoiceDelivery:true,attachments:[invoicePdf.attachment],
