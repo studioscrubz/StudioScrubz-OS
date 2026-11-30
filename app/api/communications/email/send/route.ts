@@ -1,3 +1,4 @@
+import {contractorInvoiceAttachment} from "@/lib/email/contractorInvoiceAttachment";
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -37,7 +38,7 @@ export async function POST(request: Request) {
     if (!body || typeof body !== "object" || Array.isArray(body)) throw new InputError("Invalid email request.");
 
     const requestId = uuid(body.requestId, "Request identifier");
-    const recipientEmail = text(body.recipientEmail, "Recipient email", 320).toLowerCase();
+    let recipientEmail = text(body.recipientEmail, "Recipient email", 320).toLowerCase();
     if (!EMAIL_PATTERN.test(recipientEmail)) throw new InputError("Enter a valid recipient email.");
     const subject = text(body.subject, "Subject", 200);
     if (/[\r\n]/.test(subject)) throw new InputError("Subject must be a single line.");
@@ -50,7 +51,9 @@ export async function POST(request: Request) {
       agreementId: optionalUuid(body.agreementId, "Service Agreement"), invoiceId: optionalUuid(body.invoiceId, "Invoice"),
     };
     const metadata = metadataObject(body.metadata);
-    const { files: attachments, manifest } = parseEmailAttachments(body.attachments);
+    const contractorPdf = links.invoiceId && (communicationType==="Invoice"||communicationType==="Payment Reminder") ? await contractorInvoiceAttachment(admin,links.invoiceId):null;
+    if(contractorPdf)recipientEmail=contractorPdf.recipient;
+    const { files: attachments, manifest } = parseEmailAttachments(contractorPdf?[contractorPdf.attachment]:body.attachments);
 
     const invoicePdfId = communicationType === "Invoice" && manifest.some(file => file.contentType === "application/pdf")
       ? links.invoiceId : null;
@@ -100,7 +103,7 @@ export async function POST(request: Request) {
     if (communication.status === "Sent" || communication.provider_message_id) throw new UnconfirmedProviderStateError("This communication is marked Sent, but no matching durable Resend acceptance receipt exists. It was not sent again.");
 
     const content = renderEmail(messageBody);
-    const sent = await sendResendEmail({ recipientEmail, subject, ...content, ...sender, idempotencyKey: eventKey, attachments, invoiceDelivery: communicationType === "Invoice" && Boolean(links.invoiceId) });
+    const sent = await sendResendEmail({ recipientEmail, subject, ...content, ...sender, idempotencyKey: eventKey, attachments, invoiceDelivery: Boolean(contractorPdf) || (communicationType === "Invoice" && Boolean(links.invoiceId)) });
     providerMessageId = confirmedProviderMessageId(sent.id);
     await persistProviderSubmission(admin, communicationId, eventKey, providerMessageId);
     const finalized = await finalize(admin, communicationId, providerMessageId, null);
