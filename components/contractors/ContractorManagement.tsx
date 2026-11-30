@@ -373,7 +373,7 @@ export function ContractorManagement({view}: {view:ContractorView}){
         ...(profile?.role==="Master Admin"?{contractor_division:companyEdit.contractor_division??selectedCompany.contractor_division}:{}),
         contact_name:companyEdit.contact_name??selectedCompany.contact_name,
         phone:companyEdit.phone??selectedCompany.phone,
-        payment_terms:companyEdit.payment_terms??selectedCompany.payment_terms,
+        ...(profile?.role==="Master Admin"?{payment_terms:companyEdit.payment_terms??selectedCompany.payment_terms}:{}),
         territories:(companyEdit.territories??selectedCompany.territories.join(",")).split(",").map(x=>x.trim()).filter(Boolean),
         service_types:(companyEdit.service_types??selectedCompany.service_types.join(",")).split(",").map(x=>x.trim()).filter(Boolean),
         proposed_rates:rates,negotiated_rates:negotiated,
@@ -382,9 +382,10 @@ export function ContractorManagement({view}: {view:ContractorView}){
       }catch(e){setError(e instanceof Error?e.message:"Check rate-card JSON format");}
      }}>
       {profile?.role==="Master Admin"&&<label className="block text-xs font-bold">Contractor division<select className={input} value={companyEdit.contractor_division??selectedCompany.contractor_division} onChange={e=>setCompanyEdit(v=>({...v,contractor_division:e.target.value}))}><option value="Residential">Residential</option><option value="Commercial">Commercial</option></select></label>}
-      {(["contact_name","phone","payment_terms","territories","service_types"] as const).map(key=><label key={key} className="block text-xs font-bold">
+      {(["contact_name","phone","territories","service_types"] as const).map(key=><label key={key} className="block text-xs font-bold">
        {({contact_name:"Primary contact",phone:"Phone",payment_terms:"Payment terms",territories:"Service territories (comma-separated)",service_types:"Cleaning work types (comma-separated)"} as Record<string,string>)[key]}
        <input className={input} value={companyEdit[key]??(Array.isArray(selectedCompany[key])?selectedCompany[key].join(","):selectedCompany[key]??"")} onChange={e=>setCompanyEdit(v=>({...v,[key]:e.target.value}))}/></label>)}
+      <label className="block text-xs font-bold">Payment terms<select className={input} disabled={profile?.role!=="Master Admin"} value={companyEdit.payment_terms??selectedCompany.payment_terms??"Net 7"} onChange={e=>setCompanyEdit(v=>({...v,payment_terms:e.target.value}))}>{["Net 7","Net 15","Net 30","Net 45"].map(t=><option key={t}>{t}</option>)}</select></label>
       <label className="block text-xs font-bold">Assigned Operations Manager<select className={input}
        value={companyEdit.assigned_manager_id??selectedCompany.assigned_manager_id??""}
        onChange={e=>setCompanyEdit(v=>({...v,assigned_manager_id:e.target.value}))}>
