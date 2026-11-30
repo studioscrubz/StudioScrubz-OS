@@ -3220,6 +3220,7 @@ export interface Database {
           p_job_ids: string[];
           p_issue_date: string;
           p_due_date?: string | null;
+          p_customer_notes?: string;
         };
         Returns: {
           invoice_id: string;
