@@ -1,3 +1,4 @@
+import { invoiceDisplayItems } from "@/lib/invoices/displayItems";
 import type {InvoiceWithRelations} from "@/types/invoice";
 
 // One branded PDF source for previews, downloads and invoice email attachments.
@@ -162,8 +163,9 @@ export async function invoicePdfBytes(invoice:InvoiceWithRelations,serverLogo?:U
    gap(3);
   }
  }
- heading("Services");
- for(const item of invoice.line_items){
+ const serviceItems=invoiceDisplayItems(invoice);
+ if(serviceItems.length) heading("Services");
+ for(const item of serviceItems){
   check(39);
   line(item.description||"Service",true,10);
   line("Quantity: "+item.quantity+"     Rate: "+money(item.rate)+"     Amount: "+money(item.amount),false,9);
