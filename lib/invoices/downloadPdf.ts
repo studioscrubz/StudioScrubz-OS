@@ -71,7 +71,7 @@ async function logoImage():Promise<Uint8Array|null>{
  });
 }
 
-export async function invoicePdfBytes(invoice:InvoiceWithRelations,serverLogo?:Uint8Array):Promise<Uint8Array>{
+async function brandedPdfBytes(title:string,number:string,render:(layout:{line:(content:string,bold?:boolean,size?:number,color?:string,left?:number)=>void;heading:(value:string)=>void;field:(label:string,value:unknown)=>void;gap:(amount?:number)=>void;check:(height:number)=>void;total:(value:string)=>void})=>void,serverLogo?:Uint8Array):Promise<Uint8Array>{
  const logo=serverLogo??await logoImage();
  const streams:string[]=[];
  let commands="";
@@ -87,8 +87,8 @@ export async function invoicePdfBytes(invoice:InvoiceWithRelations,serverLogo?:U
   if(logo)commands+="q 88 0 0 88 34 690 cm /Im1 Do Q\n";
   commands+=textAt("StudioScrubz",logo?138:46,732,25,true,GOLD);
   commands+=textAt("PROFESSIONAL CLEANING SERVICES",logo?140:48,712,8,true,"#ffffff");
-  commands+=textAt("INVOICE",43,638,25,true,GREEN);
-  commands+=textAt(invoice.invoice_number,44,622,10,true,GREEN);
+  commands+=textAt(title,43,638,25,true,GREEN);
+  commands+=textAt(number,44,622,10,true,GREEN);
   y=590;
  };
  const check=(height:number)=>{if(y-height<68)startPage();};
@@ -109,7 +109,41 @@ export async function invoicePdfBytes(invoice:InvoiceWithRelations,serverLogo?:U
   const clean=readable(value);
   if(clean)line(label+": "+clean,false,10);
  };
+ const total=(value:string)=>{check(24);commands+=rectangle(44,y-7,524,20,"#e9f5d6");commands+=textAt(value,54,y,12,true,GREEN);y-=30;};
  startPage();
+ render({line,heading,field,gap,check,total});
+ streams.push(commands);
+ const objects:string[]=[];
+ const push=(value:string)=>{objects.push(value);return objects.length;};
+ const catalog=push(""),tree=push("");
+ const regular=push("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>");
+ const bold=push("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>");
+ const logoRef=logo?push(""):null;
+ const refs:number[]=[];
+ for(const stream of streams){
+  const content=push(`<< /Length ${stream.length} >>\nstream\n${stream}endstream`);
+  refs.push(push(`<< /Type /Page /Parent ${tree} 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 ${regular} 0 R /F2 ${bold} 0 R >> ${logoRef?"/XObject << /Im1 "+logoRef+" 0 R >>":""} >> /Contents ${content} 0 R >>`));
+ }
+ if(logoRef&&logo){
+  const binary=Array.from(logo,n=>String.fromCharCode(n)).join("");
+  objects[logoRef-1]=`<< /Type /XObject /Subtype /Image /Width 220 /Height 220 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${logo.byteLength} >>\nstream\n${binary}\nendstream`;
+ }
+ objects[tree-1]=`<< /Type /Pages /Count ${refs.length} /Kids [${refs.map(n=>n+" 0 R").join(" ")}] >>`;
+ objects[catalog-1]=`<< /Type /Catalog /Pages ${tree} 0 R >>`;
+ let doc="%PDF-1.4\n";
+ const offsets=[0];
+ for(const [i,body] of objects.entries()){
+  offsets.push(doc.length);doc+=`${i+1} 0 obj\n${body}\nendobj\n`;
+ }
+ const xref=doc.length;
+ doc+=`xref\n0 ${objects.length+1}\n0000000000 65535 f \n`;
+ for(const offset of offsets.slice(1))doc+=String(offset).padStart(10,"0")+" 00000 n \n";
+ doc+=`trailer\n<< /Size ${objects.length+1} /Root ${catalog} 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+ return Uint8Array.from(doc,char=>char.charCodeAt(0)&255);
+}
+
+export async function invoicePdfBytes(invoice:InvoiceWithRelations,serverLogo?:Uint8Array):Promise<Uint8Array>{
+ return brandedPdfBytes("INVOICE",invoice.invoice_number,({line,heading,field,gap,check,total})=>{
  field("Bill To",invoice.client_name);
  field("Property / Site",invoice.property_name);
  field("Service",invoice.service_name);
@@ -139,9 +173,7 @@ export async function invoicePdfBytes(invoice:InvoiceWithRelations,serverLogo?:U
  field("Subtotal",money(invoice.subtotal));
  if(invoice.discount>0)field("Discount","-"+money(invoice.discount));
  if(invoice.tax>0)field("Tax",money(invoice.tax));
- check(24);
- commands+=rectangle(44,y-7,524,20,"#e9f5d6");
- commands+=textAt("TOTAL   "+money(invoice.total),54,y,12,true,GREEN);y-=30;
+ total("TOTAL   "+money(invoice.total));
  field("Amount Paid",money(invoice.amount_paid));
  line("BALANCE DUE   "+money(invoice.balance_due),true,12,GREEN);
  if(invoice.customer_notes?.trim()){
@@ -154,34 +186,19 @@ export async function invoicePdfBytes(invoice:InvoiceWithRelations,serverLogo?:U
    else gap(7);
   }
  }
- streams.push(commands);
- const objects:string[]=[];
- const push=(value:string)=>{objects.push(value);return objects.length;};
- const catalog=push(""),tree=push("");
- const regular=push("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>");
- const bold=push("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>");
- const logoRef=logo?push(""):null;
- const refs:number[]=[];
- for(const stream of streams){
-  const content=push(`<< /Length ${stream.length} >>\nstream\n${stream}endstream`);
-  refs.push(push(`<< /Type /Page /Parent ${tree} 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 ${regular} 0 R /F2 ${bold} 0 R >> ${logoRef?"/XObject << /Im1 "+logoRef+" 0 R >>":""} >> /Contents ${content} 0 R >>`));
- }
- if(logoRef&&logo){
-  const binary=Array.from(logo,n=>String.fromCharCode(n)).join("");
-  objects[logoRef-1]=`<< /Type /XObject /Subtype /Image /Width 220 /Height 220 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${logo.byteLength} >>\nstream\n${binary}\nendstream`;
- }
- objects[tree-1]=`<< /Type /Pages /Count ${refs.length} /Kids [${refs.map(n=>n+" 0 R").join(" ")}] >>`;
- objects[catalog-1]=`<< /Type /Catalog /Pages ${tree} 0 R >>`;
- let doc="%PDF-1.4\n";
- const offsets=[0];
- for(const [i,body] of objects.entries()){
-  offsets.push(doc.length);doc+=`${i+1} 0 obj\n${body}\nendobj\n`;
- }
- const xref=doc.length;
- doc+=`xref\n0 ${objects.length+1}\n0000000000 65535 f \n`;
- for(const offset of offsets.slice(1))doc+=String(offset).padStart(10,"0")+" 00000 n \n";
- doc+=`trailer\n<< /Size ${objects.length+1} /Root ${catalog} 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
- return Uint8Array.from(doc,char=>char.charCodeAt(0)&255);
+
+ },serverLogo);
+}
+export async function brandedContractorAgreementPdfBytes(terms:string,signatures:string,serverLogo:Uint8Array):Promise<Uint8Array>{
+ return brandedPdfBytes("CONTRACTOR AGREEMENT","Subcontractor Service Agreement / Payment Protection Addendum",({line,heading,gap,check})=>{
+  heading("Agreement terms");
+  for(const paragraph of terms.split(/\n\n/)){for(const value of wrap(paragraph,88))line(value,false,10);gap(7);}
+  check(120);
+  heading("Signatures");
+  for(const value of wrap(signatures,88))line(value,false,10);
+  gap(8);
+  line("747-365-6265 | info@studioscrubz.com | studioscrubz.com",false,9);
+ },serverLogo);
 }
 
 export async function downloadInvoicePdf(invoice:InvoiceWithRelations):Promise<void>{
