@@ -1,4 +1,6 @@
 "use client";
+import { PageHeader } from "@/components/layout/PageHeader";
+import { MetricCard } from "@/components/ui/MetricCard";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -121,21 +123,17 @@ hr@studioscrubz.com`;
   finally{setSaving(false);}
  }
  if(!canManage) return <main className="p-6"><h1 className="text-xl font-bold">Access restricted</h1><p>Background screening is limited to authorized hiring management.</p></main>;
- return <main className="space-y-6 p-4 md:p-8">
-  <header>
-   <p className="text-xs font-semibold uppercase tracking-widest text-green-800">Employees / Hiring</p>
-   <h1 className="text-2xl font-extrabold text-green-950">Background Screening</h1>
-   <p className="mt-2 text-sm text-neutral-600">Review screening status for new W-2 hires. This tracks status only; order reports and obtain candidate consent through your approved screening provider.</p>
-  </header>
+ return <main className="space-y-6">
+  <PageHeader eyebrow="Human Resources" title="Background Screening" description="Review W-2 screening status. Obtain consent and order reports through your approved provider; report contents are not stored here." />
   <div className="grid gap-3 sm:grid-cols-4">
    {([["Authorization pending",count.pending],["In progress",count.progress],["Needs review",count.review],["Cleared",count.clear]] as const).map(([label,n])=>
-    <div key={label} className="rounded-xl border bg-white p-4"><p className="text-xs text-neutral-500">{label}</p><p className="text-2xl font-bold text-green-950">{n}</p></div>)}
+    <MetricCard key={label} label={label} value={n}/>)}
   </div>
   {loading?<p>Loading employees…</p>:<>
    {error&&<div role="alert" className="rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-800">{error}</div>}
    {message&&<div role="status" className="rounded-lg border border-green-300 bg-green-50 p-3 text-sm">{message}</div>}
-   <details className="rounded-xl border bg-white p-5">
-    <summary className="cursor-pointer font-bold text-green-950">Employee screening details</summary>
+   <details className="rounded-xl border bg-[var(--surface)] p-5">
+    <summary className="cursor-pointer font-bold text-[var(--brand-green)]">Employee screening details</summary>
     <div className="mt-4 space-y-4">
     <label className="block text-sm font-semibold">Employee
      <select className="mt-2 block w-full rounded-lg border p-3" value={employeeId} onChange={e=>{setEmployeeId(e.target.value);setTarget(null);setError("");}}>
@@ -146,7 +144,7 @@ hr@studioscrubz.com`;
      <div className="rounded-lg bg-neutral-50 p-4 space-y-2">
       <p className="font-semibold">{worker.first_name} {worker.last_name}</p>
       <p className="text-sm">Current status: <strong>{names[status]}</strong></p>
-      <p className="text-xs text-neutral-600">Provider: {provider} • Status updated: {record?.updated_at?new Date(record.updated_at).toLocaleString():"Not started"}</p>
+      <p className="text-xs text-[var(--muted)]">Provider: {provider} • Status updated: {record?.updated_at?new Date(record.updated_at).toLocaleString():"Not started"}</p>
       <p className="text-xs">Screening clearance: <strong>{status==="cleared"?"Cleared":"Not cleared"}</strong></p>
      </div>
      <p className="text-sm text-neutral-700">For consent and background reports, use your authorized provider's secure dashboard. Never enter SSNs, criminal findings, or full screening reports into StudioScrubz OS.</p>
@@ -180,27 +178,27 @@ hr@studioscrubz.com`;
           <input type="checkbox" checked={confirmReview} onChange={e=>setConfirmReview(e.target.checked)}/>
           I confirm I personally reviewed the results and all applicable individualized review and notice steps are complete.
         </label>}
-        <button className="rounded-lg bg-green-900 px-4 py-2 font-semibold text-white disabled:opacity-50" disabled={saving} onClick={()=>void update()}>{saving?"Saving…":"Save screening step"}</button>
+        <button className="rounded-lg bg-[var(--brand-green)] px-4 py-2 font-semibold text-white disabled:opacity-50" disabled={saving} onClick={()=>void update()}>{saving?"Saving…":"Save screening step"}</button>
        </>}
-      </>:<p className="text-sm text-neutral-600">This screening workflow is complete or closed. Contact the Master Admin for correction procedures.</p>}
+      </>:<p className="text-sm text-[var(--muted)]">This screening workflow is complete or closed. Contact the Master Admin for correction procedures.</p>}
      </div>
     </>}
    <section className="border-t pt-4">
-    <h2 className="font-bold text-green-950">Screening Activity</h2>
-    <p className="mt-1 text-xs text-neutral-500">Restricted audit history; no report contents stored.</p>
+    <h2 className="font-bold text-[var(--brand-green)]">Screening Activity</h2>
+    <p className="mt-1 text-xs text-[var(--muted)]">Restricted audit history; no report contents stored.</p>
     <ul className="mt-3 space-y-2 text-sm">
      {events.filter(e=>e.employee_id===employeeId).slice(0,12).map(e=>
        <li key={e.id} className="border-t py-2">
          <span className="font-medium">{names[e.next_status as Status]??e.next_status}</span>
-         <span className="ml-2 text-xs text-neutral-500">{new Date(e.occurred_at).toLocaleString()}</span>
+         <span className="ml-2 text-xs text-[var(--muted)]">{new Date(e.occurred_at).toLocaleString()}</span>
        </li>)}
-     {!events.some(e=>e.employee_id===employeeId)&&<li className="text-neutral-500">No activity recorded yet.</li>}
+     {!events.some(e=>e.employee_id===employeeId)&&<li className="text-[var(--muted)]">No activity recorded yet.</li>}
     </ul>
 
    </section>
     </div>
    </details>
-   <p className="text-xs text-neutral-500">Legal note: Screening requires appropriate standalone disclosure, authorization, and any applicable federal/California fair-chance and adverse-action procedure. This screen does not collect consent or order reports.</p>
+   <p className="text-xs text-[var(--muted)]">Legal note: Screening requires appropriate standalone disclosure, authorization, and any applicable federal/California fair-chance and adverse-action procedure. This screen does not collect consent or order reports.</p>
   </>}
  </main>;
 }
