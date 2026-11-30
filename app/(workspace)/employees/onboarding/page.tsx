@@ -1,4 +1,6 @@
 "use client";
+import { PageHeader } from "@/components/layout/PageHeader";
+import { MetricCard } from "@/components/ui/MetricCard";
 import {useCallback,useEffect,useMemo,useState} from "react";
 import {ONBOARDING_FOLLOW_UP,ONBOARDING_STEPS} from "@/lib/onboarding/steps";
 
@@ -23,7 +25,7 @@ export default function EmployeeOnboarding(){
  const [fullName,setFullName]=useState("");
  const [email,setEmail]=useState("");
  const [phone,setPhone]=useState("");
- const [position,setPosition]=useState<"Scrub Technician"|"Crew Lead">("Scrub Technician");
+ const [position,setPosition]=useState<"Scrub Technician"|"Crew Lead"|"Lead Generator">("Scrub Technician");
  const [startDate,setStartDate]=useState("");
  const [chosen,setChosen]=useState("");
  const [references,setReferences]=useState<Record<string,string>>({});
@@ -71,19 +73,15 @@ export default function EmployeeOnboarding(){
   finally{setBusy(false);}
  }
  const canCreate=mode==="indeed"?!!fullName.trim()&&!!email.trim()&&!!phone.trim():mode==="application"?!!applicationId:!!employeeId;
- return <main className="space-y-6 p-4 md:p-7">
-  <header>
-   <p className="text-xs font-bold uppercase tracking-widest text-green-800">Team / Employee Onboarding</p>
-   <h1 className="text-3xl font-extrabold text-[#143d1a]">Employee Onboarding</h1>
-   <p className="mt-2 text-sm text-neutral-600">Prepare new part-time W-2 SCRUBZ Techs and Crew Leads for their first assignment. Hiring management verifies all required steps; no tax documents, I-9 images, banking details, or screening reports are stored here.</p>
-  </header>
+ return <main className="space-y-6">
+  <PageHeader eyebrow="Human Resources" title="Employee Onboarding" description="Prepare part-time W-2 Scrub Technicians and Crew Leads for their first assignment. Sensitive payroll, identity and screening documents remain in authorized systems." />
   {loading&&<p>Loading onboarding…</p>}
   {error&&<p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-red-800">{error}</p>}
   {notice&&<p role="status" className="rounded-lg border border-green-200 bg-green-50 p-3 text-green-900">{notice}</p>}
   <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-   {counts.map(([title,count])=><div key={title} className="rounded-xl border bg-white p-4"><p className="text-xs text-neutral-600">{title}</p><p className="text-2xl font-bold text-[#143d1a]">{count}</p></div>)}
+   {counts.map(([title,count])=><MetricCard key={title} label={title} value={count}/>)}
   </div>
-  <section className="rounded-2xl border bg-white p-5 space-y-4">
+  <section className="rounded-2xl border bg-[var(--surface)] p-5 space-y-4">
    <h2 className="text-lg font-bold">Start new employee onboarding</h2>
    <label className="block text-sm font-semibold">Candidate source
     <select value={mode} onChange={e=>setMode(e.target.value as typeof mode)} className="mt-1 w-full rounded-lg border p-3">
@@ -112,24 +110,24 @@ export default function EmployeeOnboarding(){
    <div className="grid gap-3 md:grid-cols-2">
     <label className="block text-sm">Position
      <select value={position} onChange={e=>setPosition(e.target.value as typeof position)} className="mt-1 w-full rounded-lg border p-3">
-      <option>Scrub Technician</option><option>Crew Lead</option>
+      <option>Scrub Technician</option><option>Crew Lead</option><option>Lead Generator</option>
      </select>
     </label>
     <label className="block text-sm">Proposed start date (optional)
      <input className="mt-1 w-full rounded-lg border p-3" type="date" value={startDate} onChange={e=>setStartDate(e.target.value)}/>
     </label>
    </div>
-   <p className="text-sm text-neutral-600">Starting pay: <strong>${position==="Crew Lead"?"27":"25"}/hour</strong>. Two company-guaranteed paid hours per scheduled shift; StudioScrubz provides supplies and equipment. This creates an inactive employee record for new external/selected candidates, not an active job assignment.</p>
-   <button disabled={busy||!canCreate} onClick={()=>void execute({
+   {position==="Lead Generator"?<p className="rounded-lg border p-3 text-sm">Lead Generator is a commission-based position. Use <a href="/applications" className="underline font-bold">Applications</a> to manage candidates. The separate agreement and onboarding workflow is not yet available; employee payroll paperwork will not be generated.</p>:<p className="text-sm text-[var(--muted)]">Starting pay: <strong>${position==="Crew Lead"?"27":"25"}/hour</strong>. Two company-guaranteed paid hours per scheduled shift; StudioScrubz provides supplies and equipment. This creates an inactive employee record for new external/selected candidates, not an active job assignment.</p>}
+   <button disabled={busy||!canCreate||position==="Lead Generator"} onClick={()=>void execute({
     action:"create",source:mode,
     ...(mode==="indeed"?{fullName,email,phone}:mode==="application"?{applicationId}:{employeeId}),
     position,startDate
    },"Onboarding record created. Complete screening and verify each requirement before approval.")}
-     className="rounded-lg bg-[#143d1a] px-5 py-3 font-bold text-white disabled:opacity-50">
+     className="rounded-lg bg-[var(--brand-green)] px-5 py-3 font-bold text-white disabled:opacity-50">
     {busy?"Processing…":"Start Onboarding"}
    </button>
   </section>
-  <details className="rounded-2xl border bg-white p-5">
+  <details className="rounded-2xl border bg-[var(--surface)] p-5">
    <summary className="cursor-pointer text-lg font-bold">Manage employee onboarding</summary>
    <div className="mt-4 space-y-4">
    <label className="block text-sm">Employee
@@ -143,13 +141,13 @@ export default function EmployeeOnboarding(){
    </label>
    {selected&&<>
     <div className="rounded-xl bg-neutral-50 p-4 space-y-1">
-     <h3 className="font-bold text-[#143d1a]">{person?.first_name} {person?.last_name}</h3>
+     <h3 className="font-bold text-[var(--brand-green)]">{person?.first_name} {person?.last_name}</h3>
      <p className="text-sm">Position: {selected.position} · ${selected.hourly_rate}/hour · {selected.status==="invited"&&!selected.invite_sent_at?"Invitation delivery not confirmed":(statuses[selected.status]??selected.status)}</p>
      <p className="text-sm">Candidate orientation: {selected.candidate_ack_at?"Acknowledged":"Pending"}</p>
      <p className="text-sm">Conditional offer: {data?.screenings.some(s=>s.employee_id===selected.employee_id&&s.conditional_offer_at)?"Issued":"Pending"}</p>
      <p className="text-sm">Background Screening: <strong>{eligible?"Cleared":"Not cleared"}</strong></p>
      <p className="text-sm">First-shift requirements verified: <strong>{done}/{ONBOARDING_STEPS.length}</strong></p>
-     <a className="text-sm font-semibold text-[#143d1a] underline" href={`/employees/background-screening?employee=${encodeURIComponent(selected.employee_id)}`}>View Background Screening</a>
+     <a className="text-sm font-semibold text-[var(--brand-green)] underline" href={`/employees/background-screening?employee=${encodeURIComponent(selected.employee_id)}`}>View Background Screening</a>
     </div>
     {selected.status==="draft"&&(!data?.screenings.some(screening=>screening.employee_id===selected.employee_id&&screening.status!=="not_started"))&&
      <details className="rounded-lg border p-4">
@@ -174,7 +172,7 @@ export default function EmployeeOnboarding(){
        <label className="block text-sm font-semibold">Conditional offer PDF (up to 4 MB)
         <input type="file" name="file" accept="application/pdf,.pdf" required disabled={busy} className="block" />
        </label>
-       <button type="submit" disabled={busy} className="rounded-lg bg-[#143d1a] px-4 py-2 font-bold text-white disabled:opacity-40">Send Conditional Offer</button>
+       <button type="submit" disabled={busy} className="rounded-lg bg-[var(--brand-green)] px-4 py-2 font-bold text-white disabled:opacity-40">Send Conditional Offer</button>
       </form>
      </details>}
     <PacketControls key={selected.id} caseId={selected.id} position={selected.position} hourlyRate={selected.hourly_rate} canEdit={selected.status==="draft"&&!selected.invite_sent_at} />
@@ -182,7 +180,7 @@ export default function EmployeeOnboarding(){
     {!eligible&&<p className="text-sm text-amber-800">An invitation can be sent after background screening clearance. The packet includes the position overview, documents you add, and instructions for secure paperwork.</p>}
     <div className="space-y-3 border-t pt-4">
      <h3 className="font-bold">First-shift readiness checklist</h3>
-     <p className="text-xs text-neutral-600">Check an item only after completing or verifying the actual requirement. Sensitive documents stay in authorized payroll/I-9 systems. Keep supporting references generic, not private form contents.</p>
+     <p className="text-xs text-[var(--muted)]">Check an item only after completing or verifying the actual requirement. Sensitive documents stay in authorized payroll/I-9 systems. Keep supporting references generic, not private form contents.</p>
      {ONBOARDING_STEPS.map(([code,label])=>{
       const step=steps.find(s=>s.code===code);
       const verified=!!step?.completed_at;
@@ -201,17 +199,17 @@ export default function EmployeeOnboarding(){
      <h3 className="font-bold">Final management approval</h3>
      <p className="text-sm">Approval requires all {ONBOARDING_STEPS.length} verified steps, candidate orientation acknowledgment, and cleared background screening. Newly created employee records remain inactive until this step.</p>
      <button disabled={busy||!allDone||!selected.candidate_ack_at||!eligible||selected.status==="completed"||selected.status==="canceled"} onClick={()=>void execute({action:"approve",caseId:selected.id},"Onboarding completed and employee activated.")}
-      className="rounded-lg bg-[#143d1a] px-5 py-3 font-bold text-white disabled:opacity-40">{selected.status==="completed"?"Approved":"Approve & Activate Employee"}</button>
+      className="rounded-lg bg-[var(--brand-green)] px-5 py-3 font-bold text-white disabled:opacity-40">{selected.status==="completed"?"Approved":"Approve & Activate Employee"}</button>
     </div>
     <div className="space-y-3 rounded-lg border p-4">
      <h3 className="font-bold">Hiring follow-up</h3>
-     <p className="text-sm text-neutral-600">Record completion here as each task is done. These checks stay available after employee activation.</p>
+     <p className="text-sm text-[var(--muted)]">Record completion here as each task is done. These checks stay available after employee activation.</p>
      {ONBOARDING_FOLLOW_UP.map(([code,label])=>{
       const completed=followUp.find(item=>item.code===code)?.completed_at;
       return <label key={code} className="flex gap-3 rounded-lg border p-3 text-sm">
        <input type="checkbox" checked={!!completed} disabled={busy||selected.status==="canceled"}
         onChange={e=>void execute({action:"verify_follow_up",caseId:selected.id,code,verified:e.target.checked},e.target.checked?"Follow-up recorded.":"Follow-up reset.")}/>
-       <span>{label}{completed&&<span className="block text-xs text-neutral-600">
+       <span>{label}{completed&&<span className="block text-xs text-[var(--muted)]">
         Recorded {new Date(completed).toLocaleDateString("en-US",{timeZone:"America/Los_Angeles"})}
        </span>}</span>
       </label>;
