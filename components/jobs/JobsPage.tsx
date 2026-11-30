@@ -347,7 +347,7 @@ export function JobsPage() {
       {canViewOwnJobFeedback(profile) && <MyPerformanceReviews />}
       {notice && <Alert text={notice} success />}
       {error && <Alert text={error} />}
-      <section aria-label="Job overview" className="mt-7 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <section aria-label="Job overview" className="grid grid-cols-2 gap-1 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-1 sm:grid-cols-4 xl:grid-cols-5 mt-3">
         {metrics.map(([label, value]) => (
           <MetricCard key={label} label={label} value={loading ? "—" : value} tone={label === "In Progress" ? "info" : label === "Ready to Schedule" ? "warning" : label === "Scheduled" ? "success" : "brand"} />
         ))}
