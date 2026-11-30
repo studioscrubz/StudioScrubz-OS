@@ -18,8 +18,8 @@
 
 ## Layout conventions
 
-- Use `gap-3` for compact controls, `gap-4` for card grids, and `gap-6` for major regions.
-- Use `p-4` on mobile and `p-6` on larger section cards.
+- Use `gap-1.5` or `gap-2` for compact controls, `gap-2` for card grids, and `gap-3` for major regions.
+- Use compact `p-2.5` on mobile and `p-3` on larger section cards. Preserve usable control sizes and larger space for complex forms, reports, and documents.
 - Use `rounded-2xl` for major surfaces and `rounded-lg` or `rounded-xl` for nested controls.
 - Prefer semantic CSS variables over literal hex colors so light and dark themes stay aligned.
 
