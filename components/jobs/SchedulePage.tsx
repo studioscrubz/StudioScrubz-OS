@@ -432,14 +432,14 @@ export function SchedulePage({ scheduledJobIds, scheduledClientIds, initialDate 
         }
       />}
       {internalAccessError && <Alert text={internalAccessError} />}
-      <section aria-label="Calendar navigation" className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-sm sm:p-5">
+      <section aria-label="Calendar navigation" className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-2">
         <div className="flex rounded-xl bg-[#edf1eb] p-1">
           {(["Day", "Week", "Month", "List"] as View[]).map((v) => (
             <button
               type="button"
               key={v}
               onClick={() => setView(v)}
-              className={`rounded-lg px-4 py-2 text-sm font-bold ${view === v ? "bg-white text-[#143d1a] shadow" : "text-neutral-500"}`}
+              className={`rounded-md px-3 py-1.5 text-xs font-bold ${view === v ? "bg-white text-[#143d1a] shadow" : "text-neutral-500"}`}
             >
               {v}
             </button>
@@ -514,8 +514,10 @@ export function SchedulePage({ scheduledJobIds, scheduledClientIds, initialDate 
             />
           )}{" "}
           {view === "Week" && (
-            <div className="mt-6 overflow-x-auto">
-              <div className="grid grid-cols-1 gap-0 sm:min-w-[1000px] sm:grid-cols-7 sm:overflow-hidden sm:rounded-2xl sm:border sm:border-[#143d1a]/20">
+            <div className="mt-3 min-w-0">
+              <div className="mb-2 grid grid-cols-7 divide-x divide-[var(--border)] rounded-xl border border-[var(--border)] bg-[var(--surface)] sm:hidden" aria-label="Week at a glance">{week.map(date=><button key={date} type="button" aria-pressed={date===selectedDate} onClick={()=>setSelectedDate(date)} className={`min-w-0 px-0.5 py-2 text-center ${date===selectedDate?"bg-[var(--brand-green)] text-white":"text-[var(--brand-green)]"}`}><span className="block text-[10px]">{new Date(`${date}T12:00:00`).toLocaleDateString("en-US",{weekday:"short"})}</span><strong className="block text-sm">{Number(date.slice(8))}</strong><span className="block text-[10px]">{dated.filter(event=>event.date===date).length}</span></button>)}</div>
+              <div className="sm:hidden"><Day date={selectedDate} events={dated.filter(event=>event.date===selectedDate)} openJob={setDetail} openInternal={setInternalDetail}/></div>
+              <div className="hidden overflow-x-auto sm:block"><div className="grid min-w-[840px] grid-cols-7 gap-0 overflow-hidden rounded-xl border border-[#143d1a]/20">
                 {week.map((date) => (
                   <Day
                     key={date}
@@ -525,7 +527,7 @@ export function SchedulePage({ scheduledJobIds, scheduledClientIds, initialDate 
                     openInternal={setInternalDetail}
                   />
                 ))}
-              </div>
+              </div></div>
             </div>
           )}
           {view === "Month" && (
@@ -646,17 +648,17 @@ function Filters(p: {
   setSource?: (v: EventSource) => void;
 }) {
   return (
-    <section aria-label="Schedule filters" className="mt-5 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-sm sm:p-5">
-      <div className="mb-3"><h2 className="text-sm font-extrabold text-[var(--brand-green)]">Filter calendar</h2><p className="mt-1 text-xs text-[var(--muted)]">{p.setSource ? "Narrow events by type, job status, division, or assigned crew." : "Narrow jobs by status, division, or assigned crew."}</p></div>
-      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
+    <section aria-label="Schedule filters" className="mt-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-2">
+      <h2 className="mb-1 text-xs font-bold text-[var(--brand-green)]">Filter calendar</h2>
+      <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 lg:grid-cols-5">
         <input
-          className={input}
+          className="min-w-0 w-full rounded-md border border-[var(--border)] bg-[var(--surface)] px-2 py-1.5 text-xs"
           value={p.search}
           onChange={(e) => p.setSearch(e.target.value)}
           placeholder="Search schedule"
         />
         {p.setSource && <select
-          className={input}
+          className="min-w-0 w-full rounded-md border border-[var(--border)] bg-[var(--surface)] px-2 py-1.5 text-xs"
           value={p.source}
           onChange={(e) => p.setSource?.(e.target.value as EventSource)}
         >
@@ -673,7 +675,7 @@ function Filters(p: {
           ))}
         </select>}
         <select
-          className={input}
+          className="min-w-0 w-full rounded-md border border-[var(--border)] bg-[var(--surface)] px-2 py-1.5 text-xs"
           value={p.status}
           onChange={(e) =>
             p.setStatus(e.target.value as (typeof statuses)[number])
@@ -684,7 +686,7 @@ function Filters(p: {
           ))}
         </select>
         <select
-          className={input}
+          className="min-w-0 w-full rounded-md border border-[var(--border)] bg-[var(--surface)] px-2 py-1.5 text-xs"
           value={p.division}
           onChange={(e) => p.setDivision(e.target.value)}
         >
@@ -693,7 +695,7 @@ function Filters(p: {
           <option>Commercial</option>
         </select>
         <select
-          className={input}
+          className="min-w-0 w-full rounded-md border border-[var(--border)] bg-[var(--surface)] px-2 py-1.5 text-xs"
           value={p.crew}
           onChange={(e) => p.setCrew(e.target.value)}
         >
