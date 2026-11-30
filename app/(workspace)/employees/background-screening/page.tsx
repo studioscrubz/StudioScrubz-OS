@@ -1,6 +1,6 @@
 "use client";
 import { PageHeader } from "@/components/layout/PageHeader";
-import { MetricCard } from "@/components/ui/MetricCard";
+
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -125,9 +125,9 @@ hr@studioscrubz.com`;
  if(!canManage) return <main className="p-6"><h1 className="text-xl font-bold">Access restricted</h1><p>Background screening is limited to authorized hiring management.</p></main>;
  return <main className="space-y-6">
   <PageHeader eyebrow="Human Resources" title="Background Screening" description="Review W-2 screening status. Obtain consent and order reports through your approved provider; report contents are not stored here." />
-  <div className="grid gap-3 sm:grid-cols-4">
-   {([["Authorization pending",count.pending],["In progress",count.progress],["Needs review",count.review],["Cleared",count.clear]] as const).map(([label,n])=>
-    <MetricCard key={label} label={label} value={n}/>)}
+  <div className="grid grid-cols-4 divide-x divide-[var(--border)] rounded-xl border border-[var(--border)] bg-[var(--surface)] py-2">
+   {([["Pending",count.pending],["In progress",count.progress],["Review",count.review],["Cleared",count.clear]] as const).map(([label,n])=>
+    <div key={label} className="min-w-0 px-1 text-center"><p className="text-lg font-bold text-[var(--brand-green)]">{n}</p><p className="text-[11px] leading-tight text-[var(--muted)]">{label}</p></div>)}
   </div>
   {loading?<p>Loading employees…</p>:<>
    {error&&<div role="alert" className="rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-800">{error}</div>}
