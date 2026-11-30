@@ -4,7 +4,7 @@ import { resolveEmailSenderProfile } from "@/lib/email/senderProfiles";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { escapeEmailHtml, renderStudioScrubzEmail, type EmailBrandContact } from "@/lib/email/studioScrubzTemplate";
 const PROVIDER_SAFETY_DEFAULT = resolveEmailSenderProfile("systemNotification");
-export async function sendWithResend(input: { recipientEmail: string; subject: string; messageBody: string; publicUrl: string; documentType: "Estimate" | "Proposal" | "Service Agreement" | "Invoice"; idempotencyKey: string; from: string; replyTo: string | null; signature?: string }) {
+export async function sendWithResend(input: { recipientEmail: string; subject: string; messageBody: string; publicUrl: string; documentType: "Estimate" | "Proposal" | "Service Agreement" | "Invoice"; idempotencyKey: string; from: string; replyTo: string | null; signature?: string; attachments?: Array<{ filename:string; content:string; contentType?:string }> }) {
   const label = input.documentType === "Service Agreement" ? "Review & Sign Agreement" : `View ${input.documentType}`;
   return sendResendEmail({ ...input, invoiceDelivery: input.documentType === "Invoice",
     text: `${input.messageBody}\n\n${label}:\n${input.publicUrl}`,

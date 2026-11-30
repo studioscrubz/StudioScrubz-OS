@@ -1,3 +1,4 @@
+import {contractorInvoiceAttachment} from "@/lib/email/contractorInvoiceAttachment";
 import {requirePaymentProtection} from "@/lib/contractors/paymentProtectionServer";
 import { isLjContractor } from "@/lib/email/ljDeliveryPolicy";
 import {contractorServiceScope,starbucksScope,type ContractorScopeCatalog} from "@/lib/contractors/scopeCatalog";
@@ -1004,14 +1005,15 @@ export async function POST(request:Request){
    const {data:company,error:ce}=await db.from("contractor_companies")
     .select("contact_email,name").eq("id",opp.company_id).single();
    if(ce||!company?.contact_email)throw new ContractorAccessError("Contractor email is unavailable.",409);
-   if(isLjContractor(company.name,company.contact_email))throw new ContractorAccessError("Only invoice emails are enabled for LJ Facility Services.",409);
+   const invoicePdf=await contractorInvoiceAttachment(db,invoice.id);
+   if(!invoicePdf)throw new ContractorAccessError("Contractor invoice PDF unavailable.",409);
    const message=`Payment follow-up for invoice ${invoice.invoice_number}. Outstanding balance: ${outstanding.toFixed(2)}. Due date: ${invoice.due_date??"not specified"}. Please contact StudioScrubz Operations with payment questions.`;
    let sender;
    try{sender=await resolvePersonalEmailSenderById(ctx.userId,db);}
    catch(error){if(error instanceof PersonalEmailSetupError)throw new ContractorAccessError(error.message,error.status);throw error;}
    let sent;
    try{
-    sent=await sendResendEmail({recipientEmail:company.contact_email,
+    sent=await sendResendEmail({recipientEmail:invoicePdf.recipient,invoiceDelivery:true,attachments:[invoicePdf.attachment],
       subject:`StudioScrubz payment follow-up | ${invoice.invoice_number}`,
       text:message,html:`<p>${message}</p>`,
       idempotencyKey:`contractor-invoice-reminder:${invoice.id}:${crypto.randomUUID()}`,
