@@ -10,12 +10,12 @@ export async function contractorInvoiceAttachment(admin:ReturnType<typeof create
  const {data:invoice,error}=await admin.from("invoices").select("*,job_lines:invoice_job_lines(*),job:jobs!invoices_job_id_fkey(job_number,scheduled_date,service_address)").eq("id",invoiceId).single();
  if(error||!invoice||invoice.archived_at||["Cancelled","Archived"].includes(invoice.status))throw new Error("Invoice unavailable for delivery.");
  if(!invoice.client_id)return null;
- const {data:company,error:ce}=await admin.from("contractor_companies").select("name,contact_email").eq("client_id",invoice.client_id).maybeSingle();
+ const {data:company,error:ce}=await admin.from("contractor_companies").select("name,contact_email,billing_email").eq("client_id",invoice.client_id).maybeSingle();
  if(ce)throw ce;
  const {data:client,error:cl}=await admin.from("clients").select("client_type,email").eq("id",invoice.client_id).single();
  if(cl)throw cl;
  if(!company&&client.client_type!=="Contractor")return null;
- const recipient=isLjContractor(company?.name??invoice.client_name??"",company?.contact_email??invoice.customer_email)?ljAccountingEmail:(invoice.customer_email||company?.contact_email||client.email);
+ const recipient=isLjContractor(company?.name??invoice.client_name??"",company?.contact_email??invoice.customer_email)?ljAccountingEmail:(company?.billing_email||company?.contact_email||invoice.customer_email||client.email);
  if(!recipient||!/^\S+@\S+\.\S+$/.test(recipient))throw new Error("Contractor billing email is unavailable.");
  let logo:Uint8Array|undefined;
  try{logo=await sharp(await readFile(path.join(process.cwd(),"public/branding/studioscrubz-logo.png"))).resize(220,220,{fit:"contain",background:"#143d1a"}).flatten({background:"#143d1a"}).jpeg({quality:88}).toBuffer();}catch{ /* retain branded header if asset is unavailable */ }
