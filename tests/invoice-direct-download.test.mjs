@@ -4,11 +4,17 @@ import {readFileSync} from "node:fs";
 import vm from "node:vm";
 import ts from "typescript";
 
+const displayItemsModule = {};
+vm.runInNewContext(ts.transpileModule(
+  readFileSync(new URL("../lib/invoices/displayItems.ts", import.meta.url), "utf8"),
+  { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } },
+).outputText, { exports: displayItemsModule });
+
 function createPdf(invoice){
  const source=readFileSync(new URL("../lib/invoices/downloadPdf.ts",import.meta.url),"utf8");
  const js=ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText;
  const exports={};
- vm.runInNewContext(js,{exports,require:()=>({}),TextEncoder,Intl,Uint8Array,Blob,URL,document:{},window:{}});
+ vm.runInNewContext(js,{exports,require: (name) => name === "@/lib/invoices/displayItems" ? displayItemsModule : {},TextEncoder,Intl,Uint8Array,Blob,URL,document:{},window:{}});
  return exports.invoicePdfBytes(invoice);
 }
 test("invoice PDF is a real self-contained PDF and excludes internal notes",async()=>{
@@ -45,4 +51,19 @@ test("invoice PDF email uses attachment-bearing verified Communications delivery
  assert.match(ui,/job\?\.job_number/);
  assert.match(ui,/job\?\.scheduled_date/);
  assert.match(ui,/communicationType:"Invoice"/);
+});
+
+test("consolidated PDF lists each visit once and retains additional charges", async () => {
+ const pdf = await createPdf({
+  invoice_number:"INV-CONSOLIDATED",issue_date:"2026-11-30",status:"Draft",
+  is_consolidated:true,job_lines:[{job_number_snapshot:"JOB-123",property_name_snapshot:"Anaheim",
+   property_address_snapshot:"123 Example Drive",service_name_snapshot:"Retail Cleaning",service_date_snapshot:"2026-11-27",amount:125}],
+  line_items:[{description:"JOB-123 - Anaheim - Retail Cleaning",quantity:1,rate:125,amount:125},
+   {description:"After-hours fee",quantity:1,rate:25,amount:25}],
+  subtotal:150,discount:0,tax:0,total:150,amount_paid:0,balance_due:150
+ });
+ const rendered = Buffer.from(pdf).toString("latin1");
+ assert.equal((rendered.match(/JOB-123/g) ?? []).length, 1);
+ assert.match(rendered,/2026-11-27/);
+ assert.match(rendered,/After-hours fee/);
 });
