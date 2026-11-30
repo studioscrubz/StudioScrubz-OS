@@ -2,7 +2,7 @@ import {randomUUID} from "node:crypto";
 import {contractorAgreementPdf} from "@/lib/contractors/paymentAgreementPdf";
 import {sendResendEmail} from "@/lib/email/resend";
 import {escapeEmailHtml} from "@/lib/email/studioScrubzTemplate";
-import {contractorContext,requireMaster,requirePartner,required,uuid,noCache,handleContractorError,ContractorAccessError,audited} from "@/lib/contractors/server";
+import {contractorContext,requireMaster,required,uuid,noCache,handleContractorError,ContractorAccessError,audited} from "@/lib/contractors/server";
 import {paymentProtection} from "@/lib/contractors/paymentProtectionServer";
 import {PAYMENT_AGREEMENT_VERSION,paymentAgreementTerms} from "@/lib/contractors/paymentAgreement";
 export async function GET(request:Request){
@@ -14,7 +14,10 @@ export async function GET(request:Request){
 }
 export async function POST(request:Request){
  try{
- const ctx=await contractorContext(),input=await request.json();
+ const ctx=await contractorContext();
+ const multipart=request.headers.get("content-type")?.includes("multipart/form-data");
+ const form=multipart?await request.formData():null;
+ const input=form?Object.fromEntries(form.entries()):await request.json();
  const companyId=ctx.type==="partner"?ctx.companyId:uuid(input.companyId);
  const state=await paymentProtection(ctx,companyId),db=ctx.admin;
  if(input.action==="issue"){
@@ -34,20 +37,29 @@ export async function POST(request:Request){
  if(input.recipient!==email)throw new ContractorAccessError("Recipient changed; reload and review before sending.",409);
  const a=state.agreement, signed=Boolean(a.partner_signed_at);
  const signatures="StudioScrubz: "+a.studio_signer+" | "+a.studio_signed_at+"\nContractor: "+(a.partner_signer??"Awaiting signature")+" | "+(a.partner_signed_at??"Pending");
- const pdf=contractorAgreementPdf(a.terms,signatures);
- const url="https://partners.studioscrubz.com/";
- const message=signed?"Attached is the mutually signed StudioScrubz contractor agreement for your records.":"Please review the attached StudioScrubz contractor agreement and sign in your secure contractor portal. Existing accepted work retains its agreed compensation and payment terms.";
- const delivery=await sendResendEmail({recipientEmail:email,subject:signed?"StudioScrubz — Signed Contractor Agreement":"StudioScrubz — Contractor Service Agreement",text:message+"\n\n"+url,html:"<p>"+escapeEmailHtml(message)+'</p><p><a href="'+url+'">Open contractor portal</a></p>',idempotencyKey:randomUUID(),replyTo:"info@studioscrubz.com",contractorAgreementDelivery:true,attachments:[{filename:"StudioScrubz_Contractor_Agreement.pdf",content:pdf.toString("base64"),contentType:"application/pdf"}]});
+ let pdf=contractorAgreementPdf(a.terms,signatures+(signed?"":"\n\nAuthorized contractor signature: __________________________\nPrinted name: __________________________  Date: ______________"));
+ if(signed&&a.partner_user_id===null){const {data,error}=await db.storage.from("signed-agreements").download(`contractor-payment/${companyId}/${a.version}/signed.pdf`);if(error||!data)throw new ContractorAccessError("Executed PDF unavailable; email not sent.",409);pdf=Buffer.from(await data.arrayBuffer());}
+ const message=signed?"Attached is the mutually signed StudioScrubz contractor agreement for your records.":"Please review the attached StudioScrubz contractor agreement and sign all required sections and return the completed PDF by replying directly to this email. The agreement remains pending until management verifies all signatures. Existing accepted work retains its agreed compensation and payment terms.";
+ const delivery=await sendResendEmail({recipientEmail:email,subject:signed?"StudioScrubz — Signed Contractor Agreement":"StudioScrubz — Contractor Service Agreement",text:message,html:"<p>"+escapeEmailHtml(message)+"</p>",idempotencyKey:randomUUID(),replyTo:"info@studioscrubz.com",contractorAgreementDelivery:true,attachments:[{filename:"StudioScrubz_Contractor_Agreement.pdf",content:pdf.toString("base64"),contentType:"application/pdf"}]});
  await audited(ctx,{companyId,type:"Payment Agreement Emailed",detail:{recipient:email,providerId:delivery.id,version:a.version,signed}});
  return noCache({...await paymentProtection(ctx,companyId),emailSent:true});
  }else if(input.action==="sign"){
- requirePartner(ctx);
- if(ctx.role!=="Company Admin"||input.consent!==true)throw new ContractorAccessError("Authorized company signature and consent required.");
- const signer=required(input.signer,"authorized signer",160);
- if(!state.agreement||state.agreement.partner_signed_at||input.version!==state.agreement.version)throw new ContractorAccessError("Agreement unavailable or already signed.",409);
- const {data,error}=await db.from("contractor_payment_agreements").update({partner_signer:signer,partner_signed_at:new Date().toISOString(),partner_user_id:ctx.userId}).eq("company_id",companyId).eq("version",input.version).is("partner_signed_at",null).select("company_id").maybeSingle();
- if(error)throw error;if(!data)throw new ContractorAccessError("Agreement changed.",409);
- await audited(ctx,{companyId,type:"Payment Agreement Signed",detail:{version:input.version}});
+ throw new ContractorAccessError("Return the signed PDF by email. Management must verify it.",409);
+ }else if(input.action==="verifyReturnedPdf"){
+ requireMaster(ctx);
+ const a=state.agreement;
+ if(!a||a.partner_signed_at)throw new ContractorAccessError("No unsigned agreement is available.",409);
+ if(!form||input.confirmed!=="true")throw new ContractorAccessError("Verify all signatures before completing.",400);
+ const signer=required(input.signer,"authorized contractor signer",160),file=form.get("file");
+ if(!(file instanceof File)||file.type!=="application/pdf"||file.size<5||file.size>3*1024*1024)throw new ContractorAccessError("Upload a signed PDF up to 3 MB.",400);
+ const bytes=Buffer.from(await file.arrayBuffer());
+ if(bytes.subarray(0,5).toString()!=="%PDF-")throw new ContractorAccessError("Invalid PDF file.",400);
+ const path=`contractor-payment/${companyId}/${a.version}/signed.pdf`;
+ const upload=await db.storage.from("signed-agreements").upload(path,bytes,{contentType:"application/pdf",upsert:false});
+ if(upload.error)throw upload.error;
+ const {data,error}=await db.from("contractor_payment_agreements").update({partner_signer:signer,partner_signed_at:new Date().toISOString(),partner_user_id:null}).eq("company_id",companyId).eq("version",a.version).is("partner_signed_at",null).select("company_id").maybeSingle();
+ if(error||!data){await db.storage.from("signed-agreements").remove([path]);throw error??new ContractorAccessError("Agreement changed.",409);}
+ await audited(ctx,{companyId,type:"Returned Payment Agreement PDF Verified",detail:{version:a.version,storagePath:path,signer}});
  }else if(input.action==="hold"||input.action==="exception"){
  requireMaster(ctx);
  const reason=required(input.reason,"reason",1000);
