@@ -51,6 +51,9 @@ export async function POST(request: Request) {
       agreementId: optionalUuid(body.agreementId, "Service Agreement"), invoiceId: optionalUuid(body.invoiceId, "Invoice"),
     };
     const metadata = metadataObject(body.metadata);
+    admin = createSupabaseAdminClient();
+    await validateLinks(admin, links);
+    if(links.invoiceId && (communicationType==="Invoice"||communicationType==="Payment Reminder") && !hasPermission(profile,"invoices.send")) return Response.json({error:"You do not have permission to send invoices."},{status:403});
     const contractorPdf = links.invoiceId && (communicationType==="Invoice"||communicationType==="Payment Reminder") ? await contractorInvoiceAttachment(admin,links.invoiceId):null;
     if(contractorPdf)recipientEmail=contractorPdf.recipient;
     const { files: attachments, manifest } = parseEmailAttachments(contractorPdf?[contractorPdf.attachment]:body.attachments);
@@ -61,8 +64,6 @@ export async function POST(request: Request) {
       return Response.json({ error: "You do not have permission to send invoices." }, { status: 403 });
     }
 
-    admin = createSupabaseAdminClient();
-    await validateLinks(admin, links);
     const sender = await resolvePersonalEmailSender(profile, admin);
     const eventKey = `communications-email:${profile.id}:${requestId}`;
     const expected = { recipientEmail, subject, messageBody, communicationType, ...links, manifest };
