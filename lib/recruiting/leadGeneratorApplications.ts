@@ -1,4 +1,5 @@
 import "server-only";
+import type { ApplicationAddress, ApplicationReference } from "@/types/jobApplication";
 import { MAX_RESUME_BYTES, RESUME_BUCKET } from "./resumes";
 import { createHash, randomUUID } from "node:crypto";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
@@ -6,7 +7,7 @@ import { sendResendEmail } from "@/lib/email/resend";
 import { resolveEmailSenderProfile } from "@/lib/email/senderProfiles";
 import { isLeadGeneratorContactInterest } from "@/lib/recruiting/leadGeneratorApplicationOptions";
 
-export type LeadGeneratorApplicationInput = { opening?:unknown;fullName?:unknown;email?:unknown;phone?:unknown;city?:unknown;preferredContactMethod?:unknown;hasRelevantExperience?:unknown;contactInterests?:unknown;fitReason?:unknown;commissionAcknowledged?:unknown;contactConsent?:unknown;website?:unknown };
+export type LeadGeneratorApplicationInput = { opening?:unknown;fullName?:unknown;email?:unknown;phone?:unknown;city?:unknown;mailingAddress?:unknown;references?:unknown;preferredContactMethod?:unknown;hasRelevantExperience?:unknown;contactInterests?:unknown;fitReason?:unknown;commissionAcknowledged?:unknown;contactConsent?:unknown;website?:unknown };
 export class JobApplicationError extends Error { constructor(message:string,public status=400){super(message)} }
 const text=(v:unknown,max:number,label:string)=>{if(typeof v!=="string")throw new JobApplicationError(`${label} is required.`);const x=v.trim().replace(/\s+/g," ");if(x.length<2||x.length>max)throw new JobApplicationError(`${label} must be between 2 and ${max} characters.`);return x};
 const email=(v:unknown)=>{const x=text(v,254,"Email").toLowerCase();if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x))throw new JobApplicationError("Enter a valid email address.");return x};
@@ -14,6 +15,37 @@ const phone=(v:unknown)=>{const d=String(v??"").replace(/\D/g,"");const normaliz
 const hash=(v:string)=>createHash("sha256").update(v).digest("hex");
 const experience=(v:unknown)=>{if(typeof v!=="boolean")throw new JobApplicationError("Select Yes or No for relevant experience.");return v};
 const interests=(v:unknown)=>{if(!Array.isArray(v)||v.length===0)throw new JobApplicationError("Select at least one contact-interest area.");if(v.some(x=>typeof x!=="string"||x.trim()!==x||!isLeadGeneratorContactInterest(x)))throw new JobApplicationError("Select only approved contact-interest areas.");if(new Set(v).size!==v.length)throw new JobApplicationError("Duplicate contact-interest areas are not allowed.");return v};
+function parseAddress(value: unknown): ApplicationAddress {
+  if (!value || typeof value !== "object") throw new JobApplicationError("Mailing address is required.");
+  const { street, unit, state, postalCode } = value as Record<string, unknown>;
+  return {
+    street: text(street, 160, "Street address"),
+    unit: typeof unit === "string" && unit.trim() ? unit.trim().slice(0, 40) : null,
+    state: text(state, 80, "State or province"),
+    postalCode: text(postalCode, 20, "ZIP or postal code"),
+  };
+}
+
+function parseReferences(value: unknown): ApplicationReference[] {
+  if (!Array.isArray(value) || value.length !== 3) throw new JobApplicationError("Provide three references.");
+  return value.map((reference, index) => {
+    const label = `Reference ${index + 1}`;
+    if (!reference || typeof reference !== "object") throw new JobApplicationError(`${label} is required.`);
+    const { name, type, relationship, phone: number, email: address } = reference;
+    if (type !== "Business" && type !== "Personal") throw new JobApplicationError(`Select Business or Personal for ${label.toLowerCase()}.`);
+    const contactPhone = typeof number === "string" && number.trim() ? phone(number) : null;
+    const contactEmail = typeof address === "string" && address.trim() ? email(address) : null;
+    if (!contactPhone && !contactEmail) throw new JobApplicationError(`Enter a phone number or email for ${label.toLowerCase()}.`);
+    return {
+      name: text(name, 120, `${label} name`),
+      type,
+      relationship: text(relationship, 120, `${label} relationship`),
+      phone: contactPhone,
+      email: contactEmail,
+    };
+  });
+}
+
 export async function submitLeadGeneratorApplication(raw:LeadGeneratorApplicationInput,ip:string,resume:File|null=null){
   if(!raw||typeof raw!=="object")throw new JobApplicationError("Invalid submission.");
   const opening=raw.opening===undefined?"lead-generator":raw.opening;
@@ -31,7 +63,7 @@ export async function submitLeadGeneratorApplication(raw:LeadGeneratorApplicatio
   const method=text(raw.preferredContactMethod,10,"Preferred contact method");if(!["Email","Phone","Text"].includes(method))throw new JobApplicationError("Select a valid preferred contact method.");
   if(!scrubTech&&raw.commissionAcknowledged!==true)throw new JobApplicationError("Acknowledge the commission-based compensation terms.");
   if(raw.contactConsent!==true)throw new JobApplicationError("Consent to contact is required.");
-  const clean={full_name:text(raw.fullName,120,"Full name"),email:email(raw.email),phone:phone(raw.phone),city:text(raw.city,100,"City"),preferred_contact_method:method,relevant_experience_boolean:experience(raw.hasRelevantExperience),contact_interests:scrubTech?null:interests(raw.contactInterests),fit_reason:text(raw.fitReason,2000,"Why you would be a good fit"),commission_acknowledged:!scrubTech,contact_consent:true,submission_version:2};
+  const clean={full_name:text(raw.fullName,120,"Full name"),email:email(raw.email),phone:phone(raw.phone),city:text(raw.city,100,"City"),mailing_address:parseAddress(raw.mailingAddress),applicant_references:parseReferences(raw.references),preferred_contact_method:method,relevant_experience_boolean:experience(raw.hasRelevantExperience),contact_interests:scrubTech?null:interests(raw.contactInterests),fit_reason:text(raw.fitReason,2000,"Why you would be a good fit"),commission_acknowledged:!scrubTech,contact_consent:true,submission_version:2};
   const db=createSupabaseAdminClient(),ipHash=hash(ip||"unknown"),fingerprint=hash(`${clean.email}|${clean.phone}`),since=new Date(Date.now()-15*60_000).toISOString();
   const [ipCount,contactCount]=await Promise.all([db.from("job_applications").select("id",{count:"exact",head:true}).eq("submitted_ip_hash",ipHash).gte("created_at",since),db.from("job_applications").select("id",{count:"exact",head:true}).eq("contact_fingerprint",fingerprint).eq("opening_identifier",opening).gte("created_at",since)]);
   if(ipCount.error||contactCount.error)throw new JobApplicationError("Application could not be submitted.",500);
