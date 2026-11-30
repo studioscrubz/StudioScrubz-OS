@@ -22,6 +22,12 @@ test("public invoice print is visible and flows across pages, with customer note
   assert.match(css, /#public-invoice tr \{ break-inside: avoid-page; \}/);
 });
 
+const displayItemsModule = {};
+vm.runInNewContext(ts.transpileModule(
+  readFileSync(new URL("../lib/invoices/displayItems.ts", import.meta.url), "utf8"),
+  { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } },
+).outputText, { exports: displayItemsModule });
+
 function renderInternalInvoicePrint(invoice) {
   const source = read("components/invoices/InvoicesPage.tsx");
   const script = ts.transpileModule(source, {
@@ -42,7 +48,7 @@ function renderInternalInvoicePrint(invoice) {
   const exports = {};
   vm.runInNewContext(script + "\nexports.__printInvoice=printInvoice;", {
     exports,
-    require: () => ({}),
+    require: (name) => name === "@/lib/invoices/displayItems" ? displayItemsModule : {},
     window: { open: () => popup },
     Intl,
     console,
