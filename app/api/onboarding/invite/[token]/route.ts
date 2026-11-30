@@ -1,7 +1,9 @@
 import "server-only";
+import {readFile} from "node:fs/promises";
+import path from "node:path";
 import {createSupabaseAdminClient} from "@/lib/supabase/admin";
 import {hashToken,OnboardingError,responseError,noStore} from "@/lib/onboarding/server";
-import {isPacketDocument,packetBucket,packetDocumentKeys} from "@/lib/onboarding/packet";
+import {isBlankForm,isPacketDocument,packetBucket,packetDocumentKeys} from "@/lib/onboarding/packet";
 function tokenValue(token:string){
  if(!/^[A-Za-z0-9_-]{40,60}$/.test(token))throw new OnboardingError("Invalid invitation.",404);
  return hashToken(token);
@@ -21,7 +23,14 @@ export async function GET(request:Request,{params}:{params:Promise<{token:string
  try{
   const {token}=await params;
   const {admin,caseRow}=await lookup(token);
-  const document=new URL(request.url).searchParams.get("document");
+  const query=new URL(request.url).searchParams;
+  const form=query.get("form");
+  if(form!==null){
+   if(!isBlankForm(form))throw new OnboardingError("Form not found.",404);
+   const pdf=await readFile(path.join(process.cwd(),"assets/email/new-hire",form));
+   return new Response(new Uint8Array(pdf),{headers:{...noStore,"Content-Type":"application/pdf","Content-Disposition":`inline; filename="${form}"`,"X-Content-Type-Options":"nosniff"}});
+  }
+  const document=query.get("document");
   if(document!==null){
    if(!isPacketDocument(document))throw new OnboardingError("Document not found.",404);
    const {data,error}=await admin.storage.from(packetBucket).download(`${caseRow.id}/${document}.pdf`);
