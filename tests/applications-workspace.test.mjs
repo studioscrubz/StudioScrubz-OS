@@ -17,9 +17,12 @@ test("Applications is the canonical management route and old bookmarks permanent
   assert.doesNotMatch(sidebar, /href: "\/lead-generator-applications"/);
 });
 
-test("Applications is a permission-filtered child of Employees after employee management links", () => {
+test("Applications is a permission-filtered child of Human Resources between Team and Operations", () => {
   assert.match(sidebar, /label:\s*"Applications"[\s\S]*?href:\s*"\/applications"[\s\S]*?permission:\s*"jobApplications\.manage"/);
-  assert.ok(sidebar.indexOf('href: "/employees/administration"') < sidebar.indexOf('href: "/applications"'));
+  const hr = sidebar.slice(sidebar.indexOf('{ label: "Human Resources"'), sidebar.indexOf('{ label: "Operations"'));
+  assert.ok(sidebar.indexOf('{ label: "Team"') < sidebar.indexOf('{ label: "Human Resources"'));
+  for (const route of ["/applications", "/employees/background-screening", "/employees/onboarding"]) assert.ok(hr.includes('href: "' + route + '"'));
+  assert.ok(hr.indexOf('href: "/employees/background-screening"') < hr.indexOf('href: "/employees/onboarding"'));
   assert.equal(sidebar.match(/href: "\/applications"/g)?.length, 1);
 });
 
