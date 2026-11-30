@@ -35,3 +35,10 @@ test("optional résumé upload is confined to Scrub Tech and downloads require s
   assert.ok(download.indexOf('"jobApplications.manage"') < download.indexOf(".download("));
   assert.match(download, /"Cache-Control": "private, no-store"/);
 });
+
+test("public Careers submissions reach the intake endpoint without a staff login", () => {
+  const sessionProxy = read("lib/supabase/proxy.ts");
+  assert.match(sessionProxy, /const isPublicDocument =[\s\S]*?pathname === "\/api\/public\/careers\/lead-generator"/);
+  assert.match(form, /response\.json\(\)\.catch/);
+  assert.match(form, /response\.status!==201/);
+});
