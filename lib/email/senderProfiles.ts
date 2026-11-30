@@ -21,3 +21,8 @@ export type EmailSenderIdentity = { from: string; replyTo: string | null };
 export function resolveEmailSenderProfile(key: EmailSenderProfileKey): EmailSenderIdentity {
   return EMAIL_SENDER_PROFILES[key];
 }
+
+export function resolveBillingEmailSender() {
+  const sender = EMAIL_SENDER_PROFILES.billing;
+  return { ...sender, signature: `StudioScrubz Billing Department\n${sender.replyTo}` };
+}
