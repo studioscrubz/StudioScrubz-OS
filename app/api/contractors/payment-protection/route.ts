@@ -1,5 +1,8 @@
 import {randomUUID} from "node:crypto";
-import {contractorAgreementPdf} from "@/lib/contractors/paymentAgreementPdf";
+import {brandedContractorAgreementPdfBytes} from "@/lib/invoices/downloadPdf";
+import {readFile} from "node:fs/promises";
+import path from "node:path";
+import sharp from "sharp";
 import {sendResendEmail} from "@/lib/email/resend";
 import {escapeEmailHtml} from "@/lib/email/studioScrubzTemplate";
 import {contractorContext,requireMaster,required,uuid,noCache,handleContractorError,ContractorAccessError,audited} from "@/lib/contractors/server";
@@ -37,7 +40,8 @@ export async function POST(request:Request){
  if(input.recipient!==email)throw new ContractorAccessError("Recipient changed; reload and review before sending.",409);
  const a=state.agreement, signed=Boolean(a.partner_signed_at);
  const signatures="StudioScrubz: "+a.studio_signer+" | "+a.studio_signed_at+"\nContractor: "+(a.partner_signer??"Awaiting signature")+" | "+(a.partner_signed_at??"Pending");
- let pdf=contractorAgreementPdf(a.terms,signatures+(signed?"":"\n\nAuthorized contractor signature: __________________________\nPrinted name: __________________________  Date: ______________"));
+ const logo=await sharp(await readFile(path.join(process.cwd(),"public/branding/studioscrubz-logo.png"))).resize(220,220,{fit:"contain",background:"#143d1a"}).flatten({background:"#143d1a"}).jpeg({quality:88}).toBuffer();
+ let pdf=Buffer.from(await brandedContractorAgreementPdfBytes(a.terms,signatures+(signed?"":"\n\nAuthorized contractor signature: __________________________\nPrinted name: __________________________  Date: ______________"),logo));
  if(signed&&a.partner_user_id===null){const {data,error}=await db.storage.from("signed-agreements").download(`contractor-payment/${companyId}/${a.version}/signed.pdf`);if(error||!data)throw new ContractorAccessError("Executed PDF unavailable; email not sent.",409);pdf=Buffer.from(await data.arrayBuffer());}
  const message=signed?"Attached is the mutually signed StudioScrubz contractor agreement for your records.":"Please review the attached StudioScrubz contractor agreement and sign all required sections and return the completed PDF by replying directly to this email. The agreement remains pending until management verifies all signatures. Existing accepted work retains its agreed compensation and payment terms.";
  const delivery=await sendResendEmail({recipientEmail:email,subject:signed?"StudioScrubz — Signed Contractor Agreement":"StudioScrubz — Contractor Service Agreement",text:message,html:"<p>"+escapeEmailHtml(message)+"</p>",idempotencyKey:randomUUID(),replyTo:"info@studioscrubz.com",contractorAgreementDelivery:true,attachments:[{filename:"StudioScrubz_Contractor_Agreement.pdf",content:pdf.toString("base64"),contentType:"application/pdf"}]});
