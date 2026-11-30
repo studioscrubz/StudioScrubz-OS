@@ -289,12 +289,6 @@ export function ContractorManagement({view}: {view:ContractorView}){
    {!dashboardCompanies.length&&<p className="p-4 text-sm text-neutral-500">No active contractors to report.</p>}</div>
    <h2 className="text-lg font-extrabold">Recent opportunities</h2><OpportunityTable rows={allOpportunities.slice(0,20)} companies={companies}/></>}
   {view==="companies"&&<section className="grid gap-5 lg:grid-cols-2">
-   <Panel title="Create contractor company"><form className="space-y-3" onSubmit={async e=>{e.preventDefault();const r=await run("createCompany",{name:companyName,email:companyEmail,contactName:companyContact,contractorDivision:newCompanyDivision});if(r){setCompanyName("");setCompanyEmail("");setCompanyContact("");setCompanyId(r.companyId);}}}>
-    <Field label="Company name" value={companyName} set={setCompanyName} required/>
-    <Field label="Primary email" value={companyEmail} set={setCompanyEmail} type="email" required/>
-    <Field label="Primary contact" value={companyContact} set={setCompanyContact}/>
-    <label className="block text-sm font-bold">Contractor division<select className={input} value={newCompanyDivision} onChange={e=>setNewCompanyDivision(e.target.value as "Residential"|"Commercial")}><option value="Residential">Residential</option><option value="Commercial">Commercial</option></select></label>
-    <button disabled={busy} className={button}>Create Company</button><p className="text-xs text-neutral-600">Saves the company under Accounts → Clients. Portal access is managed separately.</p></form></Panel>
    <Panel title="Active contractor directory"><div className="space-y-4">
     {(["Residential","Commercial"] as const).map(division=><section key={division}><h3 className="mb-2 font-extrabold text-[#143d1a]">{division} Contractors</h3><div className="space-y-2">
     {data?.directory.filter(entry=>companies.find(company=>company.id===entry.companyId)?.contractor_division===division).map(entry=><div key={entry.clientId} className="rounded-lg border bg-white p-3">
@@ -311,6 +305,12 @@ export function ContractorManagement({view}: {view:ContractorView}){
     {!data?.directory.some(entry=>companies.find(company=>company.id===entry.companyId)?.contractor_division===division)&&<p className="text-sm text-neutral-500">No active {division.toLowerCase()} contractors.</p>}
    </div></section>)}
    </div></Panel>
+   <Panel title="Create contractor company"><form className="space-y-3" onSubmit={async e=>{e.preventDefault();const r=await run("createCompany",{name:companyName,email:companyEmail,contactName:companyContact,contractorDivision:newCompanyDivision});if(r){setCompanyName("");setCompanyEmail("");setCompanyContact("");setCompanyId(r.companyId);}}}>
+    <Field label="Company name" value={companyName} set={setCompanyName} required/>
+    <Field label="Primary email" value={companyEmail} set={setCompanyEmail} type="email" required/>
+    <Field label="Primary contact" value={companyContact} set={setCompanyContact}/>
+    <label className="block text-sm font-bold">Contractor division<select className={input} value={newCompanyDivision} onChange={e=>setNewCompanyDivision(e.target.value as "Residential"|"Commercial")}><option value="Residential">Residential</option><option value="Commercial">Commercial</option></select></label>
+    <button disabled={busy} className={button}>Create Company</button><p className="text-xs text-neutral-600">Saves the company under Accounts → Clients. Portal access is managed separately.</p></form></Panel>
    {canManagePortalAccess&&<div id="manage-portal-access" ref={portalAccessRef} className="scroll-mt-20">
     <Panel title="Manage portal access">
      <div className="space-y-4">
