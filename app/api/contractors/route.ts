@@ -436,13 +436,16 @@ export async function POST(request:Request){
    const manager=configuredManagerId?await activeOperationsManager(ctx,uuid(configuredManagerId)):null;
    if(configuredManagerId&&!manager)throw new ContractorAccessError("The configured Operations Manager must be an active Manager or Master Admin.",503);
    const contactName=optional(input.contactName,160)??"";
+   const paymentTerms=optional(input.paymentTerms,500)??"Net 7";
+   if(!["Net 7","Net 15","Net 30","Net 45"].includes(paymentTerms))throw new ContractorAccessError("Choose Net 7, 15, 30 or 45.",400);
+   if(paymentTerms!=="Net 7")requireMaster(ctx);
    const {data,error}=await db.from("contractor_companies").insert({
     name,contact_email:email,contact_name:contactName,
     contractor_division:validContractorDivision(input.contractorDivision)?input.contractorDivision:"Residential",
     phone:optional(input.phone,60),business_address:optional(input.address,500),
     territories:Array.isArray(input.territories)?input.territories.filter(x=>typeof x==="string").slice(0,30):[],
     service_types:Array.isArray(input.serviceTypes)?input.serviceTypes.filter(x=>typeof x==="string").slice(0,30):[],
-    assigned_manager_id:manager?.id??ctx.userId,payment_terms:optional(input.paymentTerms,500),
+    assigned_manager_id:manager?.id??ctx.userId,payment_terms:paymentTerms,
    }).select("id").single();
    if(error?.code==="P0001")throw new ContractorAccessError(error.message,409);
    if(error||!data)throw error??new Error("Company not saved.");
@@ -462,7 +465,7 @@ export async function POST(request:Request){
   }
   if(action==="updateCompany"){
    const companyId=ctx.type==="internal"?uuid(input.companyId):ctx.companyId;
-   const {data:current,error:ce}=await db.from("contractor_companies").select("id,status").eq("id",companyId).single();
+   const {data:current,error:ce}=await db.from("contractor_companies").select("id,status,payment_terms").eq("id",companyId).single();
    if(ce||!current)throw new ContractorAccessError("Company unavailable.",404);
    const changes:Record<string,unknown>={};
    for(const [key,max] of [["contact_name",160],["phone",60],["business_address",500]] as const)
@@ -495,7 +498,12 @@ export async function POST(request:Request){
      if(!validContractorDivision(input.contractor_division))throw new ContractorAccessError("Choose Residential or Commercial.",400);
      changes.contractor_division=input.contractor_division;
     }
-    if(input.payment_terms!==undefined)changes.payment_terms=optional(input.payment_terms,500);
+    if(input.payment_terms!==undefined&&input.payment_terms!==current.payment_terms){
+     requireMaster(ctx);
+     const terms=required(input.payment_terms,"payment terms",30);
+     if(!["Net 7","Net 15","Net 30","Net 45"].includes(terms))throw new ContractorAccessError("Choose Net 7, 15, 30 or 45.",400);
+     changes.payment_terms=terms;
+    }
     if(input.status!==undefined){
      const status=required(input.status,"status",30);
      if(!["Active","Pending","Suspended","Archived"].includes(status))throw new ContractorAccessError("Invalid company status.",400);
