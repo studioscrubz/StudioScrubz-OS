@@ -107,12 +107,12 @@ export function InventoryPage() {
     {simpleTab ? <SimpleInventoryPanel key={simpleTab} data={data} tab={simpleTab} manager={manager} refresh={refresh} /> : <>
     {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-red-800">{error}</p>}{notice && <p role="status">{notice}</p>}
     {section === "Inventory Dashboard" && <>
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{([
+      <div className="grid grid-cols-4 divide-x divide-[var(--border)] rounded-xl border bg-[var(--surface)] py-2">{([
         ["Supplies to restock", lowStock.length, "Master Inventory"],
         ["Assigned kits", data.assignments.filter(k => !k.returned_at).length, "Assigned Kits"],
         ["Pending requests", openRequests.length, "Restocking Requests"],
         ["Equipment issues", data.assets.filter(a => ["out_of_service", "missing", "needs_maintenance"].includes(a.condition)).length, "Equipment Maintenance"],
-      ] as [string, number, ManagementSection][]).map(([label, count, target]) => <button type="button" className="rounded-xl border bg-white p-4 text-left" key={label} onClick={() => setSection(target)}><span className="block text-xs">{label}</span><strong className="text-2xl">{count}</strong></button>)}</div>
+      ] as [string, number, ManagementSection][]).map(([label, count, target]) => <button type="button" className="min-w-0 px-1 text-center" key={label} onClick={() => setSection(target)}><strong className="block text-lg text-[var(--brand-green)]">{count}</strong><span className="block text-[11px] leading-tight">{label}</span></button>)}</div>
       <h2 className="font-bold">Recorded low stock</h2>{lowStock.length ? lowStock.map(({ loc, item, stock }) => <p key={`${loc.id}:${item.item_key}`} className="rounded-lg border border-amber-300 p-3">{loc.name}: {item.item_name} - {stock.quantity} {item.unit}</p>) : <p>No recorded stock is at its restocking threshold.</p>}
     </>}
     {section === "Master Inventory" && <>
