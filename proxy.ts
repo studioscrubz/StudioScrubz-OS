@@ -14,7 +14,7 @@ export async function proxy(request: NextRequest) {
       response.headers.set("Referrer-Policy", "no-referrer");
       return response;
     }
-    if (["/contractor", "/contractor/", "/contractor/login", "/contractor/activate", "/contractor/reset-password", "/contractor/brava", "/contractor/apply", "/api/contractors/network",
+    if (["/contractor", "/contractor/", "/contractor/login", "/contractor/activate", "/contractor/reset-password", "/contractor/brava", "/contractor/apply", "/api/contractors/network", "/api/contractors/insurance",
       "/api/contractors", "/api/contractors/session", "/api/contractors/invitations", "/api/contractors/brava-otp", "/api/contractors/files", "/api/contractors/completion-photos"].includes(pathname)) {
       const response = NextResponse.next();
       response.headers.set("Referrer-Policy", "no-referrer");
