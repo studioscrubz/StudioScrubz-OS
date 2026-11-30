@@ -88,10 +88,10 @@ const navItems: Array<NavLink | NavGroup> = [
   { label: "Contractors", marker: "C", children: [
     { label: "Contractor Dashboard", href: "/contractors", marker: "D", permission: "contractors.view" },
     { label: "Contractor Directory", href: "/contractors/companies", marker: "C", permission: "contractors.view" },
-    { label: "Partner Network", href: "/contractors/network", marker: "P", permission: "contractors.view" },
-    { label: "Invitations & Access", href: "/contractors/invitations", marker: "", permission: "contractors.manage" },
     { label: "Job Opportunities", href: "/contractors/opportunities", marker: "O", permission: "contractors.view" },
     { label: "Scheduled Jobs", href: "/contractors/jobs", marker: "J", permission: "contractors.view" },
+    { label: "Partner Network", href: "/contractors/network", marker: "P", permission: "contractors.view" },
+    { label: "Invitations & Access", href: "/contractors/invitations", marker: "", permission: "contractors.manage" },
     { label: "Contractor Communications", href: "/contractors/messages", marker: "C", permission: "contractors.view" },
   ] },
   { label: "Billing & Finance", marker: "F", children: [
