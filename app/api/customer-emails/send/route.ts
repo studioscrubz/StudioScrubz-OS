@@ -1,3 +1,4 @@
+import {contractorInvoiceAttachment} from "@/lib/email/contractorInvoiceAttachment";
 import "server-only";
 import { sendWithResend } from "@/lib/email/resend";
 import { PersonalEmailSetupError, resolvePersonalEmailSender } from "@/lib/email/personalSender";
@@ -39,7 +40,7 @@ export async function POST(request: Request) {
     const automaticAgreement = documentType === "Proposal" && body.sendDepositAgreement === true;
     const deliveryType = automaticAgreement ? "Service Agreement" : documentType;
     const documentId = requiredText(body.documentId, "Document");
-    const recipientEmail = requiredText(body.recipientEmail, "Recipient email", 320).toLowerCase();
+    let recipientEmail = requiredText(body.recipientEmail, "Recipient email", 320).toLowerCase();
     if (!EMAIL_PATTERN.test(recipientEmail)) return Response.json({ error: "A valid customer email address is required." }, { status: 400 });
     const subject = requiredText(body.subject, "Subject", 200);
     const editableMessage = requiredText(body.messageBody, "Message", 10000);
@@ -62,6 +63,8 @@ export async function POST(request: Request) {
     }
     const document = await loadDocument(admin, deliveryType, deliveryId);
     assertUsableToken(document);
+    const contractorPdf = deliveryType === "Invoice" ? await contractorInvoiceAttachment(admin, document.id) : null;
+    if(contractorPdf) recipientEmail=contractorPdf.recipient;
     const messageBody = [editableMessage, document.depositInstructions].filter(Boolean).join("\n\n");
     const eventKey = automaticAgreement ? `resend:deposit-agreement:${document.id}` : `resend:${deliveryType.toLowerCase().replaceAll(" ", "-")}:${document.id}:${requestId}`;
     const { data: existing, error: existingError } = await admin.from("client_communications").select("id,status,provider_message_id").eq("event_key", eventKey).maybeSingle();
@@ -88,7 +91,7 @@ export async function POST(request: Request) {
     }
 
     const publicUrl = `${getPublicSiteUrl()}${document.publicPath}/${document.token}`;
-    const resend = await sendWithResend({ recipientEmail, subject, messageBody, publicUrl, documentType: deliveryType, idempotencyKey: eventKey, ...sender });
+    const resend = await sendWithResend({ recipientEmail, subject, messageBody, publicUrl, documentType: deliveryType, idempotencyKey: eventKey, ...sender, ...(contractorPdf?{attachments:[contractorPdf.attachment]}:{}) });
     const sentAt = new Date().toISOString();
     const { error: sentError } = await admin.from("client_communications").update({ status: "Sent", sent_at: sentAt, failure_reason: null, provider_message_id: resend.id }).eq("id", communicationId).select("id").single();
     if (sentError) throw sentError;
