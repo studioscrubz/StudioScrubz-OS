@@ -1,6 +1,6 @@
 "use client";
 import { PageHeader } from "@/components/layout/PageHeader";
-import { MetricCard } from "@/components/ui/MetricCard";
+
 
 import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
@@ -67,7 +67,7 @@ export function JobApplicationsPage() {
   if (!allowed) return <p>Applications are restricted to management.</p>;
   return <section>
     <PageHeader eyebrow="Human Resources" title="Applications" description="Review and manage employment and independent-contractor applications." />
-    <div className="grid gap-3 sm:grid-cols-3"><MetricCard label="All applications" value={rows.length}/><MetricCard label="Lead Generator" value={rows.filter(a=>a.opening_identifier==="lead-generator").length}/><MetricCard label="Scrub Technician" value={rows.filter(a=>a.opening_identifier==="scrub-tech").length}/></div>
+    <div className="grid grid-cols-3 divide-x divide-[var(--border)] rounded-xl border border-[var(--border)] bg-[var(--surface)] py-2">{[["All",rows.length],["Lead Generator",rows.filter(a=>a.opening_identifier==="lead-generator").length],["Scrub Tech",rows.filter(a=>a.opening_identifier==="scrub-tech").length]].map(([label,count])=><div key={label} className="min-w-0 px-1 text-center"><p className="text-lg font-bold text-[var(--brand-green)]">{count}</p><p className="text-[11px] leading-tight text-[var(--muted)]">{label}</p></div>)}</div>
     {error && <p role="alert" className="mt-4 rounded-lg bg-red-50 p-3 text-red-800">{error}</p>}
     <div className="mt-6 flex flex-wrap gap-3">
       <select aria-label="Filter by application type" className={field} value={applicationType} onChange={(event) => setApplicationType(event.target.value as ApplicationType)}>
