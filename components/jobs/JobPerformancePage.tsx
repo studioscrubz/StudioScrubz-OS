@@ -1,4 +1,5 @@
 "use client";
+import { MetricCard } from "@/components/ui/MetricCard";
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { getBusinessSettings } from "@/lib/services/businessSettings";
@@ -344,7 +345,7 @@ export function JobPerformancePage() {
         <Skeleton />
       ) : (
         <>
-          <section className="mt-6 grid grid-cols-2 gap-4 xl:grid-cols-6">
+          <section className="mt-3 grid grid-cols-2 gap-1 sm:grid-cols-3 xl:grid-cols-6">
             <Metric
               label="Average Job Time"
               value={formatDuration(summary.average)}
@@ -452,23 +453,7 @@ function Metric({
   value: string;
   note?: string;
 }) {
-  return (
-    <article className="rounded-2xl border bg-white p-4">
-      <p className="text-xs font-bold uppercase tracking-wide text-neutral-500">
-        {label}
-      </p>
-
-      <p className="mt-2 text-2xl font-extrabold text-[#143d1a]">
-        {value}
-      </p>
-
-      {note && (
-        <p className="mt-1 text-xs text-neutral-500">
-          {note}
-        </p>
-      )}
-    </article>
-  );
+  return <MetricCard label={label} value={value} hint={note}/>;
 }
 
 function Panel({
