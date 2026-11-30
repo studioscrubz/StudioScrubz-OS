@@ -99,9 +99,9 @@ export function ScheduleOccurrences() {
       (a.scheduled_start_time || "").localeCompare(b.scheduled_start_time || ""));
 
   return (
-    <section className="mt-6 rounded-2xl border border-dashed bg-white p-5">
-      <h2 className="font-extrabold text-[#143d1a]">
-        Upcoming Recurring Services
+    <section className="mt-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-2">
+      <h2 className="flex items-center justify-between gap-2 text-sm font-bold text-[var(--brand-green)]">
+        Upcoming Recurring Services <span className="rounded-full bg-[var(--brand-green)] px-2 py-0.5 text-xs text-white tabular-nums">{rows.length}</span>
       </h2>
 
       {loadError && (
@@ -116,29 +116,29 @@ export function ScheduleOccurrences() {
         </p>
       )}
 
-      <div className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+      <div className="mt-2 divide-y divide-[var(--border)]">
         {visibleRows.map((row) => {
           const clientName = clientNameFor(row);
 
           return (
             <article
-              className="rounded-xl bg-neutral-50 p-4"
+              className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-1 py-2"
               key={row.id}
             >
-              <b className="text-[#143d1a]">{clientName}</b>
-              <p className="mt-1 text-sm font-semibold">{row.agreement.service_name}</p>
-              <p className="text-sm text-neutral-700">
+              <div className="min-w-0 flex-1 basis-40"><b className="text-xs text-[var(--brand-green)] break-words">{clientName}</b>
+              <p className="text-xs font-medium">{row.agreement.service_name}</p>
+              <p className="text-[11px] text-[var(--muted)]">
                 {row.scheduled_date} - {formatTime12Hour(row.scheduled_start_time)}
               </p>
 
-              <p className="text-sm text-neutral-500">
+              <p className="text-[10px] text-[var(--muted)]">
                 {row.agreement.agreement_number}
-              </p>
+              </p></div>
 
-              <div className="mt-2 flex gap-2">
+              <div className="flex shrink-0 flex-wrap gap-1">
                 {canCreateJobs && (
                   <button
-                    className="rounded bg-[#143d1a] px-3 py-2 text-xs font-bold text-white"
+                    className="rounded-md bg-[var(--brand-green)] px-2 py-1.5 text-[11px] font-bold text-white"
                     onClick={() => void create(row.id)}
                   >
                     Create Job
@@ -146,7 +146,7 @@ export function ScheduleOccurrences() {
                 )}
 
                 <a
-                  className="rounded border px-3 py-2 text-xs font-bold"
+                  className="rounded-md border border-[var(--border)] px-2 py-1.5 text-[11px] font-bold"
                   href="/agreements"
                 >
                   View Agreement
@@ -158,7 +158,7 @@ export function ScheduleOccurrences() {
       </div>
 
       {!rows.length && !loadError && (
-        <p className="mt-3 text-sm text-neutral-500">
+        <p className="mt-1 text-xs text-[var(--muted)]">
           No recurring occurrences are awaiting Jobs.
         </p>
       )}
