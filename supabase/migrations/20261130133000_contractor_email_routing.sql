@@ -1,0 +1,2 @@
+alter table public.contractor_companies add column if not exists billing_email text, add column if not exists agreements_email text, add column if not exists operations_email text;
+update public.contractor_companies set billing_email='accounting@ljfacilitysvcs.com',agreements_email='services@ljfacilitysvcs.com',operations_email='services@ljfacilitysvcs.com' where name='LJ Facility Services LLC' and status='Active';
