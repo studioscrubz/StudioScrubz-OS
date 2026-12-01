@@ -79,7 +79,7 @@ export function JobApplicationsPage() {
       </select>
       <input aria-label="Filter by submission date" type="date" className={field} value={date} onChange={(event) => setDate(event.target.value)} />
     </div>
-    <div className="mt-6 space-y-4">
+    <div className="mt-4 space-y-2">
       {visible.map((application) => <ApplicationCard key={application.id} application={application} busy={busy} save={save} />)}
       {!visible.length && <p className="rounded-xl border bg-[var(--surface)] p-6 text-[var(--muted)]">No applications match these filters.</p>}
     </div>
@@ -91,46 +91,60 @@ function ApplicationCard({ application, busy, save }: { application: JobApplicat
   const [notes, setNotes] = useState(application.internal_notes ?? "");
   const isCurrent = application.submission_version >= 2;
   const opening = openingDetails[application.opening_identifier];
-  return <article className="rounded-2xl border bg-[var(--surface)] p-5">
-    <div className="flex flex-wrap justify-between gap-4">
-      <div>
-        <p className="text-xs font-bold uppercase tracking-wide text-[#9a7a17]">{application.status} · {new Date(application.created_at).toLocaleString()}</p>
-        <p className="mt-2 text-sm font-extrabold text-[var(--brand-green)]">{opening?.type ?? application.opening_identifier}</p>
-        {opening?.subtitle && <p className="mt-1 max-w-3xl text-sm text-[var(--muted)]">{opening.subtitle}</p>}
-        <h2 className="mt-3 text-xl font-extrabold text-[var(--brand-green)]">{application.full_name}</h2>
-        <p className="text-sm text-[var(--muted)]">{application.city} · prefers {application.preferred_contact_method}</p>
-        <div className="mt-3 flex gap-3 text-sm font-bold"><a className="text-[var(--brand-green)] underline" href={`mailto:${application.email}`}>Email</a><a className="text-[var(--brand-green)] underline" href={`tel:${application.phone}`}>Call</a>{application.has_resume&&<a className="text-[var(--brand-green)] underline" href={`/api/applications/${application.id}/resume`}>Download résumé</a>}</div>
-      </div>
-      <div className="min-w-60"><label className="text-sm font-bold">Status<select className={`${field} mt-1 w-full`} value={next} onChange={(event) => setNext(event.target.value as JobApplicationStatus)}>{JOB_APPLICATION_STATUSES.map((value) => <option key={value}>{value}</option>)}</select></label></div>
-    </div>
-    <div className="mt-5 grid gap-4 md:grid-cols-2">
-      {isCurrent ? <><Detail title="Relevant experience" text={application.relevant_experience_boolean ? "Yes" : "No"}/>{application.opening_identifier!=="scrub-tech"&&<Detail title="Contact interests" text={(application.contact_interests ?? []).join("\n")}/>}</> : <><Detail title="Experience" text={application.relevant_experience ?? "Not provided"}/><Detail title="Networks" text={application.reachable_networks ?? "Not provided"}/>{application.weekly_availability && <Detail title="Weekly availability" text={application.weekly_availability}/>}</>}
-      <Detail title="Why they’re a fit" text={application.fit_reason}/>
-    </div>
-    <details className="mt-4 rounded-lg border p-4 text-sm">
-      <summary className="cursor-pointer font-bold text-[var(--brand-green)]">Mailing address and references</summary>
-      <div className="mt-3 grid gap-4 md:grid-cols-2">
-        <Detail title="Mailing address" text={application.mailing_address ? [
-          [application.mailing_address.street, application.mailing_address.unit].filter(Boolean).join(", "),
-          `${application.city}, ${application.mailing_address.state} ${application.mailing_address.postalCode}`,
-        ].join("\n") : "Not provided"}/>
-        <div className="space-y-3">
-          {application.applicant_references?.length ? application.applicant_references.map((reference, index) =>
-            <Detail key={index} title={`Reference ${index + 1} · ${reference.type}`}
-              text={[reference.name, reference.relationship, reference.phone, reference.email].filter(Boolean).join("\n")}/>
-          ) : <Detail title="References" text="Not provided"/>}
+  return <details name="job-applications" className="group rounded-lg border border-[var(--border)] bg-[var(--surface)]">
+    <summary className="flex cursor-pointer list-none items-center gap-3 rounded-lg px-3 py-2.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand-green)] [&::-webkit-details-marker]:hidden">
+      <span className="min-w-0 flex-1">
+        <span className="block break-words text-sm font-bold text-[var(--brand-green)]">{application.full_name}</span>
+        <span className="block text-xs text-[var(--muted)]">{opening?.type ?? application.opening_identifier} · {application.city}</span>
+      </span>
+      <span className="shrink-0 text-right">
+        <span className="block text-xs font-bold text-[var(--brand-green)]">{application.status}</span>
+        <time className="block text-xs text-[var(--muted)]" dateTime={application.created_at}>
+          {new Date(application.created_at).toLocaleDateString()}
+        </time>
+      </span>
+      <svg aria-hidden="true" viewBox="0 0 16 16" className="size-4 shrink-0 text-[var(--muted)] group-open:rotate-180" fill="none" stroke="currentColor" strokeWidth="1.5">
+        <path d="m4 6 4 4 4-4"/>
+      </svg>
+    </summary>
+    <div className="space-y-3 border-t border-[var(--border)] px-3 py-3">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          {opening?.subtitle && <p className="mt-1 max-w-3xl text-sm text-[var(--muted)]">{opening.subtitle}</p>}
+          <p className="text-sm text-[var(--muted)]">Prefers {application.preferred_contact_method} · Submitted {new Date(application.created_at).toLocaleString()}</p>
+          <div className="mt-2 flex flex-wrap gap-3 text-sm font-bold"><a className="text-[var(--brand-green)] underline" href={`mailto:${application.email}`}>Email</a><a className="text-[var(--brand-green)] underline" href={`tel:${application.phone}`}>Call</a>{application.has_resume&&<a className="text-[var(--brand-green)] underline" href={`/api/applications/${application.id}/resume`}>Download résumé</a>}</div>
         </div>
+        <div className="w-full sm:w-44"><label className="text-sm font-bold">Status<select className={`${field} mt-1 w-full`} value={next} onChange={(event) => setNext(event.target.value as JobApplicationStatus)}>{JOB_APPLICATION_STATUSES.map((value) => <option key={value}>{value}</option>)}</select></label></div>
       </div>
-    </details>
-    {application.status==="Selected"&&application.opening_identifier==="scrub-tech"&&(
-      <a className="mt-4 inline-block rounded-lg border border-[#143d1a] px-4 py-2 text-sm font-semibold text-[var(--brand-green)]" href={`/employees/onboarding?application=${encodeURIComponent(application.id)}`}>
-        Start Employee Onboarding
-      </a>
-    )}
-    <label className="mt-5 block text-sm font-bold">Internal notes<textarea className={`${field} mt-1 min-h-24 w-full`} maxLength={4000} value={notes} onChange={(event) => setNotes(event.target.value)}/></label>
-    <button disabled={busy} className="mt-4 rounded-lg bg-[var(--brand-green)] px-4 py-2 text-sm font-bold text-white disabled:opacity-60" onClick={() => void save(application, next, notes)}>Save status and notes</button>
-    <details className="mt-4 text-sm"><summary className="cursor-pointer font-bold text-[var(--brand-green)]">Audit history ({application.events.length})</summary><ul className="mt-2 space-y-1 text-[var(--muted)]">{application.events.map((event) => <li key={event.id}>{new Date(event.created_at).toLocaleString()} — {event.event_type}{event.from_status !== event.to_status ? ` (${event.from_status ?? "None"} → ${event.to_status})` : ""}</li>)}</ul></details>
-  </article>;
+      <div className="grid gap-3 md:grid-cols-2">
+        {isCurrent ? <><Detail title="Relevant experience" text={application.relevant_experience_boolean ? "Yes" : "No"}/>{application.opening_identifier!=="scrub-tech"&&<Detail title="Contact interests" text={(application.contact_interests ?? []).join("\n")}/>}</> : <><Detail title="Experience" text={application.relevant_experience ?? "Not provided"}/><Detail title="Networks" text={application.reachable_networks ?? "Not provided"}/>{application.weekly_availability && <Detail title="Weekly availability" text={application.weekly_availability}/>}</>}
+        <Detail title="Why they’re a fit" text={application.fit_reason}/>
+      </div>
+      <details className="rounded-lg border p-2.5 text-sm">
+        <summary className="cursor-pointer font-bold text-[var(--brand-green)]">Mailing address and references</summary>
+        <div className="mt-3 grid gap-4 md:grid-cols-2">
+          <Detail title="Mailing address" text={application.mailing_address ? [
+            [application.mailing_address.street, application.mailing_address.unit].filter(Boolean).join(", "),
+            `${application.city}, ${application.mailing_address.state} ${application.mailing_address.postalCode}`,
+          ].join("\n") : "Not provided"}/>
+          <div className="space-y-3">
+            {application.applicant_references?.length ? application.applicant_references.map((reference, index) =>
+              <Detail key={index} title={`Reference ${index + 1} · ${reference.type}`}
+                text={[reference.name, reference.relationship, reference.phone, reference.email].filter(Boolean).join("\n")}/>
+            ) : <Detail title="References" text="Not provided"/>}
+          </div>
+        </div>
+      </details>
+      {application.status==="Selected"&&application.opening_identifier==="scrub-tech"&&(
+        <a className="mt-4 inline-block rounded-lg border border-[#143d1a] px-4 py-2 text-sm font-semibold text-[var(--brand-green)]" href={`/employees/onboarding?application=${encodeURIComponent(application.id)}`}>
+          Start Employee Onboarding
+        </a>
+      )}
+      <label className="block text-sm font-bold">Internal notes<textarea className={`${field} mt-1 min-h-16 w-full`} maxLength={4000} value={notes} onChange={(event) => setNotes(event.target.value)}/></label>
+      <button disabled={busy} className="rounded-lg bg-[var(--brand-green)] px-4 py-2 text-sm font-bold text-white disabled:opacity-60" onClick={() => void save(application, next, notes)}>Save status and notes</button>
+      <details className="mt-4 text-sm"><summary className="cursor-pointer font-bold text-[var(--brand-green)]">Audit history ({application.events.length})</summary><ul className="mt-2 space-y-1 text-[var(--muted)]">{application.events.map((event) => <li key={event.id}>{new Date(event.created_at).toLocaleString()} — {event.event_type}{event.from_status !== event.to_status ? ` (${event.from_status ?? "None"} → ${event.to_status})` : ""}</li>)}</ul></details>
+    </div>
+  </details>;
 }
 
 function Detail({ title, text }: { title: string; text: string }) { return <div><h3 className="text-sm font-extrabold text-[var(--brand-green)]">{title}</h3><p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-neutral-700">{text}</p></div>; }
