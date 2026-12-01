@@ -9,6 +9,7 @@ export type JobsiteCheck = {
 };
 export type JobsiteGpsSummary = {
   configured: boolean;
+  siteVerified?: boolean;
   radiusMeters: number | null;
   manager: boolean;
   lastCheck: JobsiteCheck | null;
