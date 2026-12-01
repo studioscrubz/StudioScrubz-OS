@@ -11,7 +11,7 @@ const geo = readFileSync("lib/geo/currentPosition.ts","utf8");
 const jobs = readFileSync("components/jobs/JobsPage.tsx","utf8");
 
 test("location is a one-time explicit user action, never background tracking", () => {
- assert.match(ui, /Verify my arrival using GPS/);
+ assert.match(ui, /Verify site using GPS/);
  assert.match(ui, /getCurrentPosition\(\)/);
  assert.doesNotMatch(ui, /watchPosition|setInterval|continuous tracking/i);
  assert.match(geo, /navigator\.geolocation\.getCurrentPosition/);
