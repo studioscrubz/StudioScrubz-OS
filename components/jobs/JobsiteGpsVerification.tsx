@@ -90,17 +90,17 @@ export function JobsiteGpsVerification({ jobId, crewLeadId, propertyId, employee
   }
 
   return <CompactJobSection title="Job-site GPS" subtitle={error ? "Status unavailable" : jobGpsStatus(summary, crewLeadId, employeeId, now)}>
-    <details className="mt-1 text-xs text-neutral-600"><summary className="cursor-pointer font-medium">How GPS verification works</summary><p className="mt-1">GPS is requested only when you tap Verify. No background tracking; the arrival record stores distance, accuracy and time, not exact coordinates. The assigned Crew Lead must verify onsite arrival before starting. This does not start jobs or change payroll.</p></details>
+    <details className="mt-1 text-xs text-neutral-600"><summary className="cursor-pointer font-medium">How GPS verification works</summary><p className="mt-1">GPS is requested only when you tap Verify. No background tracking; the arrival record stores distance, accuracy and time, not exact coordinates. An assigned worker verifies the site once. Later jobs reuse that verification while the GPS setup stays current. This does not start jobs or change payroll.</p></details>
     {error && <p role="alert" className="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
     {notice && <p role="status" className="mt-3 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</p>}
     {!summary ? <p className="mt-3 text-sm text-neutral-600">Loading job-site verification…</p> : <>
       <p className="mt-3 text-sm font-semibold">
-        {summary.configured ? `Location configured · ${summary.radiusMeters} m radius` : "Setup required — START JOB blocked"}
+        {summary.siteVerified ? "Site verified · no repeat GPS check needed" : summary.configured ? `Location configured · ${summary.radiusMeters} m radius` : "Setup required — START JOB blocked"}
       </p>
-      {!summary.configured && <p role="alert" className="mt-2 rounded-md border border-amber-300 bg-amber-50 px-2 py-1.5 text-xs font-semibold text-amber-950">Register property GPS onsite, then verify Crew Lead arrival before START JOB. A manager exception does not register GPS.</p>}
+      {!summary.configured && <p role="alert" className="mt-2 rounded-md border border-amber-300 bg-amber-50 px-2 py-1.5 text-xs font-semibold text-amber-950">Register property GPS onsite, then verify the site before START JOB. A manager exception does not register GPS.</p>}
       {summary.lastCheck && <p className="mt-2 text-sm">Your last check: <strong>{summary.lastCheck.result}</strong> · {Math.round(summary.lastCheck.distanceMeters)} m from property reference · accuracy ±{Math.round(summary.lastCheck.accuracyMeters)} m</p>}
-      {assigned && employeeId && summary.configured && <button type="button" disabled={busy} className="mt-3 rounded-lg bg-[#143d1a] px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50" onClick={() => void verify()}>
-        {busy ? "Checking…" : "Verify my arrival using GPS"}
+      {assigned && employeeId && summary.configured && !summary.siteVerified && <button type="button" disabled={busy} className="mt-3 rounded-lg bg-[#143d1a] px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50" onClick={() => void verify()}>
+        {busy ? "Checking…" : "Verify site using GPS"}
       </button>}
       {(management || isAssignedCrewLead) && <>
         {isAssignedCrewLead && !summary.configured && <div className="mt-4 rounded-lg border border-[#143d1a]/15 bg-white p-3">

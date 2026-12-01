@@ -103,7 +103,7 @@ test('GPS summary tracks setup, exceptions and verified lead arrival',async({pag
  await page.getByLabel('Assigned employee',{exact:true}).selectOption('lead');await page.getByLabel('Reason for exception').fill('GPS unavailable during isolated UI test');
  await page.getByRole('button',{name:'Record exception',exact:true}).click();await expect(summary).toContainText('Setup Required');
  page.on('dialog',dialog=>dialog.accept());await page.getByRole('button',{name:'Set property GPS from my current location'}).click();
- await expect(summary).toContainText('Awaiting Verification');await page.getByRole('button',{name:'Verify my arrival using GPS'}).click();
+ await expect(summary).toContainText('Awaiting Verification');await page.getByRole('button',{name:'Verify site using GPS'}).click();
  await expect(summary).toContainText('Verified');
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });

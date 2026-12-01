@@ -18,3 +18,8 @@ test('expired verification, another employee, or a newer outside-radius check ca
  assert.equal(jobGpsStatus({...base,employeeChecks:[{...check,employeeId:'member'}]},'lead','admin',now),'Awaiting Verification');
  assert.equal(jobGpsStatus({...base,employeeChecks:[check,{...check,result:'Outside Radius',checkedAt:new Date(now).toISOString()}]},'lead','admin',now),'Awaiting Verification');
 });
+
+test("site verification carries over to the next job without an individual arrival check", () => {
+ assert.equal(jobGpsStatus({...base, siteVerified:true},'new-lead','admin',now),'Verified');
+ assert.equal(jobGpsStatus({...base, siteVerified:false, employeeChecks:[check]},'lead','admin',now),'Awaiting Verification');
+});
