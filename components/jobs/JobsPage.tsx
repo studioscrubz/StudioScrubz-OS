@@ -806,6 +806,7 @@ function JobModal({
       {job.status === "In Progress" && hasFinishedPhoto !== true && <button type="button" onClick={() => setPhotosExpanded(true)} className="mt-2 min-h-11 w-full rounded-lg border border-amber-400 bg-amber-50 px-3 py-2 text-sm font-bold text-amber-950">{photoLoadError ? "Open Photos — check required finished photos" : "Add Finished Photos — required before END JOB"}</button>}
       </div>
       <JobsiteGpsVerification
+        key={`${job.id}:${job.property_id}`}
         jobId={job.id}
         crewLeadId={activeCrewLeadId}
         propertyId={job.property_id}
