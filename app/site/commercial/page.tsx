@@ -49,7 +49,7 @@ export default function CommercialPage(){return <><ServicePageJsonLd name="Comme
           <dl className="grid gap-4 text-sm grid-cols-1">
             <div><dt className="font-bold text-neutral-500">Locations Serviced</dt><dd className="mt-1 font-bold text-[#143d1a]">Los Angeles County and Ventura County</dd></div>
             <div><dt className="font-bold text-neutral-500">Service Type</dt><dd className="mt-1 font-bold text-[#143d1a]">Commercial High Dusting</dd></div>
-            <div><dt className="font-bold text-neutral-500">Project Arrangement</dt><dd className="mt-1 font-bold text-[#143d1a]">LJ Facility Services Subcontract</dd></div>
+            <div><dt className="font-bold text-neutral-500">Project Arrangement</dt><dd className="mt-1 font-bold text-[#143d1a]">Subcontracted work</dd></div>
           </dl>
         <div className="flex min-h-40 flex-col items-center justify-center rounded-[1.6rem] bg-white px-4 py-5">
           <img src="https://upload.wikimedia.org/wikipedia/en/d/d3/Starbucks_Corporation_Logo_2011.svg" width="185" height="185" alt="Starbucks logo" loading="lazy" decoding="async" className="aspect-square w-full max-w-[185px] object-contain" />
@@ -57,7 +57,7 @@ export default function CommercialPage(){return <><ServicePageJsonLd name="Comme
           </div>
           <p className="mt-7 max-w-3xl text-base leading-8 text-neutral-700">StudioScrubz successfully completed high-dusting assignments at Starbucks locations, addressing accessible elevated surfaces, ceiling vents, fixtures, and other designated areas in accordance with the approved scope of work.</p>
           <p className="mt-4 max-w-3xl text-base leading-8 text-neutral-700">Our experience supporting commercial facility service providers demonstrates our ability to deliver specialized cleaning services in active business environments.</p>
-          <p className="mt-5 text-xs leading-5 text-neutral-500">This work was completed as a facility services subcontract. Reference to Starbucks identifies the serviced locations and does not imply endorsement or a direct contract with Starbucks.</p>
+          <p className="mt-5 text-xs leading-5 text-neutral-500">StudioScrubz performed these services as subcontracted work. Reference to Starbucks identifies the serviced locations and does not imply endorsement or a direct contract with Starbucks.</p>
         </div>
       </div>
     </div>
@@ -72,14 +72,14 @@ export default function CommercialPage(){return <><ServicePageJsonLd name="Comme
             <dl className="grid gap-4 text-sm">
               <div><dt className="font-bold text-neutral-500">Location Serviced</dt><dd className="mt-1 font-bold text-[#143d1a]">Orange County</dd></div>
               <div><dt className="font-bold text-neutral-500">Service Type</dt><dd className="mt-1 font-bold text-[#143d1a]">Recurring Retail Cleaning</dd></div>
-              <div><dt className="font-bold text-neutral-500">Project Arrangement</dt><dd className="mt-1 font-bold text-[#143d1a]">LJ Facility Services LLC Subcontract</dd></div>
+              <div><dt className="font-bold text-neutral-500">Project Arrangement</dt><dd className="mt-1 font-bold text-[#143d1a]">Subcontracted work</dd></div>
             </dl>
             <div className="flex min-h-40 flex-col items-center justify-center rounded-[1.6rem] bg-[#fff7f7] px-4 py-5">
               <img src="/branding/lululemon-logo.svg" width="185" height="90" alt="lululemon logo" loading="lazy" decoding="async" className="w-full max-w-[185px] object-contain" />
             </div>
           </div>
           <p className="mt-7 max-w-3xl text-base leading-8 text-neutral-700">StudioScrubz provides recurring retail cleaning support for lululemon in Orange County, with service focused on customer-facing floors and fixtures, mirrors, fitting rooms, restrooms, storefront areas, and approved back-of-house spaces.</p>
-          <p className="mt-5 text-xs leading-5 text-neutral-500">Services are provided as a subcontractor to LJ Facility Services LLC. Reference to lululemon identifies the serviced location and does not imply endorsement or a direct contract with lululemon.</p>
+          <p className="mt-5 text-xs leading-5 text-neutral-500">StudioScrubz provides these services as subcontracted work. Reference to lululemon identifies the serviced location and does not imply endorsement or a direct contract with lululemon.</p>
         </div>
       </div>
     </div>
