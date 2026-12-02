@@ -15,6 +15,7 @@ test("commercial page features recurring lululemon service alongside existing St
  assert.match(commercial,/\/branding\/lululemon-logo\.svg/);
 });
 test("featured retail subcontract does not imply a direct lululemon contract or endorsement",()=>{
- assert.match(commercial,/LJ Facility Services LLC Subcontract/);
- assert.match(commercial,/Services are provided as a subcontractor to LJ Facility Services LLC\. Reference to lululemon identifies the serviced location and does not imply endorsement or a direct contract with lululemon\./);
+ assert.equal((commercial.match(/Project Arrangement<\/dt><dd[^>]*>Subcontracted work<\/dd>/g) ?? []).length, 2);
+ assert.doesNotMatch(commercial,/LJ Facility Services/i);
+ assert.match(commercial,/StudioScrubz provides these services as subcontracted work\. Reference to lululemon identifies the serviced location and does not imply endorsement or a direct contract with lululemon\./);
 });
