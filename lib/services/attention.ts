@@ -13,7 +13,7 @@ import { getAssignedFieldWalkthroughs } from "@/lib/services/fieldWalkthroughs";
 import { getWalkthroughs } from "@/lib/services/walkthroughs";
 import { getEstimates } from "@/lib/services/estimates";
 import { getSupabaseClient } from "@/lib/supabase/client";
-import type { ApplicationAttention, AttentionItem, AttentionStateRecord, AttentionSummary, AttentionView } from "@/types/attention";
+import type { EquipmentPreparationNotification, ApplicationAttention, AttentionItem, AttentionStateRecord, AttentionSummary, AttentionView } from "@/types/attention";
 import { getPublicSiteUrl } from "@/lib/publicSiteUrl";
 import type { CommunicationComposerContext } from "@/types/clientCommunication";
 import { isRecurringFrequency } from "@/lib/scheduling/frequency";
@@ -67,11 +67,17 @@ async function getApplicationAttention(): Promise<ApplicationAttention[]> {
   return response.json();
 }
 
+async function getEquipmentPreparationNotifications(): Promise<EquipmentPreparationNotification[]> {
+  const response = await fetch("/api/attention/equipment-preparation", { cache: "no-store" });
+  if (!response.ok) throw new Error("Equipment preparation notifications could not be loaded.");
+  return response.json();
+}
+
 export async function getAttentionItems(view: AttentionView = "Active"): Promise<AttentionItem[]> {
   const badgeRequest = beginAppBadgeSync();
   const profile = await getCurrentProfile();
   if (!profile?.is_active) throw new Error("An active StudioScrubz profile is required.");
-  const [estimates, jobs, walkthroughs, proposals, agreements, invoices, financiallyResolvedJobIds, communications, timeEntries, states, settings, equipmentResponsibilityTasks, timeOffNotifications, contractorRequestReviews, inventoryRequests, applicationAlerts] = await Promise.all([
+  const [estimates, jobs, walkthroughs, proposals, agreements, invoices, financiallyResolvedJobIds, communications, timeEntries, states, settings, equipmentResponsibilityTasks, timeOffNotifications, contractorRequestReviews, inventoryRequests, applicationAlerts, equipmentPreparationNotifications] = await Promise.all([
     hasPermission(profile, "estimates.view") ? getEstimates() : Promise.resolve([]),
     hasPermission(profile, "jobs.view") ? getJobs() : Promise.resolve([]),
     hasPermission(profile, "walkthroughs.view") ? getWalkthroughs() : Promise.resolve([]),
@@ -93,6 +99,10 @@ export async function getAttentionItems(view: AttentionView = "Active"): Promise
           return [];
         })
       : Promise.resolve([]),
+    hasPermission(profile, "inventory.manage") ? getEquipmentPreparationNotifications().catch(error => {
+      console.error("Equipment preparation notifications failed", error);
+      return [];
+    }) : Promise.resolve([]),
   ]);
   const [jobRouteIds, agreementRoutes] = await Promise.all([
     hasPermission(profile, "jobs.view")
@@ -151,7 +161,7 @@ export async function getAttentionItems(view: AttentionView = "Active"): Promise
   });
   const {data:jobAssignmentEvents,error:assignmentEventError}=await getSupabaseClient().from("job_assignment_events").select("*").eq("recipient_user_id",profile.id).order("created_at",{ascending:false}).limit(200);
   if(assignmentEventError)throw assignmentEventError;
-  const input: AttentionRuleInput = { inventoryRequests, applicationAlerts, jobAssignmentEvents:jobAssignmentEvents??[], equipmentResponsibilityTasks, timeOffNotifications, contractorRequestReviews, assignedOperationalJobIds, assignedEvents, porterNotifications, laborThresholdEvents: laborThresholdRows as JobLaborThresholdEvent[], fieldDiscoveries: discoveries.data ?? [], changeRequestDecisions: decisions.data ?? [], assignedWalkthroughs, profile, estimates, jobs, walkthroughs, proposals, agreements, invoices, financiallyResolvedJobIds, communications, timeEntries, states, timezone: settings?.timezone ?? null, jobRouteIds, agreementProposalIds: (agreementRoutes.data ?? []).map((row) => row.proposal_id), contractJobIds };
+  const input: AttentionRuleInput = { equipmentPreparationNotifications, inventoryRequests, applicationAlerts, jobAssignmentEvents:jobAssignmentEvents??[], equipmentResponsibilityTasks, timeOffNotifications, contractorRequestReviews, assignedOperationalJobIds, assignedEvents, porterNotifications, laborThresholdEvents: laborThresholdRows as JobLaborThresholdEvent[], fieldDiscoveries: discoveries.data ?? [], changeRequestDecisions: decisions.data ?? [], assignedWalkthroughs, profile, estimates, jobs, walkthroughs, proposals, agreements, invoices, financiallyResolvedJobIds, communications, timeEntries, states, timezone: settings?.timezone ?? null, jobRouteIds, agreementProposalIds: (agreementRoutes.data ?? []).map((row) => row.proposal_id), contractJobIds };
   const result = buildAttentionItems(input, view);
   const actionableKeys = new Set(result.allKeys);
   await removeResolvedAttentionStates(profile.id, states.filter((state) => !actionableKeys.has(state.attention_key)));
@@ -164,6 +174,7 @@ export type AssignedWalkthroughAttention = { id: string; employeeId: string; dat
 export type AttentionRuleInput = {
   inventoryRequests?: RestockRequest[];
   applicationAlerts?: ApplicationAttention[];
+  equipmentPreparationNotifications?: EquipmentPreparationNotification[];
   jobAssignmentEvents?: JobAssignmentEvent[];
   equipmentResponsibilityTasks?: EquipmentResponsibilityAttention[];
   timeOffNotifications?: TimeOffNotification[];
@@ -207,6 +218,17 @@ export function buildAttentionItems(input: AttentionRuleInput, view: AttentionVi
     if (["completed", "declined", "cancelled"].includes(request.status)) continue;
     items.push(item(`inventory-restock:${request.id}:${request.status}:${request.issued_quantity}`, "Inventory Action Required", request.priority === "urgent" ? "Urgent" : "Attention", "Inventory & Equipment", "Inventory replenishment requires action", `${request.item_key} | ${request.priority} | ${request.reason}`, "Inventory Request", request.id, null, request.item_key, null, null, request.created_at, "/inventory", "Review Restocking"));
   }
+  for (const event of input.equipmentPreparationNotifications ?? []) {
+    if (event.recipient_user_id !== profile.id) continue;
+    items.push(item(
+      `equipment-preparation:${event.id}`, "Equipment Preparation Completed", "Attention",
+      "Inventory & Equipment", "Equipment Preparation Completed",
+      "The Crew Lead submitted the daily equipment checklist and recorded prep time.",
+      "Equipment Preparation", event.id, null, null, null, event.work_date, event.created_at,
+      "/inventory", "View Inventory",
+    ));
+  }
+
   for (const application of input.applicationAlerts ?? []) {
     const job = application.kind === "job";
     if (!hasPermission(profile, job ? "jobApplications.manage" : "contractors.view")) continue;

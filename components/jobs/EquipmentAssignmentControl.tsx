@@ -7,7 +7,6 @@ import {
   setJobEquipmentResponsibility,
 } from "@/lib/services/equipmentAccountability";
 import type { EligibleJobTech } from "@/types/job";
-import { EquipmentReadinessChecklist } from "@/components/inventory/EquipmentReadinessChecklist";
 
 type Props = {
   jobId: string;
@@ -58,7 +57,7 @@ export function EquipmentAssignmentControl({ jobId, crewLeadId, employeeId, tech
       setResponsibleId(crewLeadId);
       setStatus("Assigned");
       setConfirmed(false);
-      setNotice("You are now responsible for this job's equipment. Confirm before starting.");
+      setNotice("You are now responsible for this job's equipment. Complete daily preparation on your dashboard before starting.");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not assign equipment responsibility.");
     } finally { setSaving(false); }
@@ -75,7 +74,6 @@ export function EquipmentAssignmentControl({ jobId, crewLeadId, employeeId, tech
     </div>}
     {notice && <p role="status" className="mt-2 text-xs font-bold text-[#143d1a]">{notice}</p>}
     {confirmed && <p className="text-xs font-semibold text-[#143d1a]">Responsibility confirmed</p>}
-    {!loading && assignedToLead && <EquipmentReadinessChecklist key={jobId} jobId={jobId} disabled={disabled || saving} onBegin={() => setError(null)} onEnded={() => setConfirmed(false)} onConfirmed={() => setConfirmed(true)} />}
     {error && <p role="alert" className="mt-2 text-xs font-bold text-red-700">{error}</p>}
   </section>;
 }

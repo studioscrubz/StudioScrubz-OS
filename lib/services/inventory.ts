@@ -25,10 +25,10 @@ export async function inventoryAction<T = unknown>(name: string, args: Record<st
   const run = async () => {
     const { data, error } = await client().rpc(name, args);
     if (error) throw new Error(error.message);
-    if (typeof window !== "undefined" && !["inventory_training_records", "inventory_chemical_authorization", "inventory_job_requirements", "inventory_acknowledgeable_assets"].includes(name)) window.dispatchEvent(new Event("studioscrubz:inventory-updated"));
+    if (typeof window !== "undefined" && !["inventory_training_records", "inventory_chemical_authorization", "inventory_job_requirements", "inventory_acknowledgeable_assets", "get_daily_equipment_preparation"].includes(name)) window.dispatchEvent(new Event("studioscrubz:inventory-updated"));
     return data as T;
   };
-  return ["inventory_request_restock", "inventory_report_equipment", "inventory_submit_inspection", "inventory_submit_supply_checklist", "inventory_finish_checklist_request"].includes(name) ? withImmediateAttentionPush(run) : run();
+  return ["submit_daily_equipment_preparation", "inventory_request_restock", "inventory_report_equipment", "inventory_submit_inspection", "inventory_submit_supply_checklist", "inventory_finish_checklist_request"].includes(name) ? withImmediateAttentionPush(run) : run();
 }
 export async function getInventoryRestockAlerts() { return rows<RestockRequest>("technician_restock_requests", "created_at"); }
 async function rows<T>(table: string, sort: string): Promise<T[]> {
