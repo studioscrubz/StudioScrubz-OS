@@ -9,6 +9,7 @@ import { useAuth } from "@/components/auth/AuthProvider";
 import { hasPermission, permissionForPath, type Permission } from "@/lib/auth/permissions";
 import { AttentionSummaryWidget } from "@/components/attention/AttentionSummaryWidget";
 import { useAttentionRefresh } from "@/components/attention/useAttentionRefresh";
+import { DailyEquipmentPreparation } from "@/components/inventory/DailyEquipmentPreparation";
 import { DashboardTimeClockControl } from "@/components/time/DashboardTimeClockControl";
 import { DashboardActiveEmployeesMonitor } from "@/components/time/DashboardActiveEmployeesMonitor";
 import { dismissAttentionItem } from "@/lib/services/attention";
@@ -75,6 +76,7 @@ export function DashboardPage() {
   return (
     <>
       <Header />
+      {profile?.role === "Crew Lead" && <DailyEquipmentPreparation />}
       {error && (
         <div className="mt-5 flex items-center justify-between rounded-xl bg-red-50 p-4 text-sm font-bold text-red-700">
           <span>{error}</span>
