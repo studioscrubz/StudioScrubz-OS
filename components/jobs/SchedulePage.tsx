@@ -16,6 +16,7 @@ import {
   findCrewConflicts,
   findIndividualTechConflicts,
   getEligibleJobTechs,
+  getSoloJobEquipmentLead,
   getCalendarJobs,
   jobAssignmentLabel,
   jobWorkerTarget,
@@ -946,6 +947,7 @@ function ScheduleModal({
     [crewId, setCrewId] = useState(
       initial.kind === "crew" ? initial.crewId : "",
     );
+  const [equipmentLeadId, setEquipmentLeadId] = useState("");
   const [techOptions, setTechOptions] = useState<EligibleJobTech[]>([]),
     [conflicts, setConflicts] = useState<CrewConflict[]>([]),
     [absenceConflicts, setAbsenceConflicts] = useState<ApprovedAbsence[]>([]),
@@ -957,6 +959,16 @@ function ScheduleModal({
       .then(setTechOptions)
       .catch((x) => setError(msg(x)));
   }, []);
+  useEffect(() => {
+    if (!job.assigned_employee_id) return;
+    let active = true;
+    void getSoloJobEquipmentLead(job.id).then(leadId => {
+      if (active) setEquipmentLeadId(leadId ?? "");
+    }).catch(cause => {
+      if (active) setError(msg(cause));
+    });
+    return () => { active = false; };
+  }, [job.id, job.assigned_employee_id]);
   const selected = crews.find((c) => c.id === crewId) ?? null;
   const target: JobWorkerTarget =
     kind === "individual"
@@ -1001,6 +1013,7 @@ function ScheduleModal({
         target,
         job.status,
         overrideReason ?? null,
+        kind === "individual" ? equipmentLeadId : null,
       );
       await saved(job.scheduled_date ? "Job rescheduled." : "Job scheduled.", {
         ...updated,
@@ -1056,6 +1069,17 @@ function ScheduleModal({
                 <option key={t.employee_id} value={t.employee_id}>
                   {t.display_name} - {t.operational_role}
                 </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {kind === "individual" && (
+          <label className="text-sm font-bold">
+            Equipment Clearance Crew Lead
+            <select className={`${input} mt-2`} value={equipmentLeadId} onChange={event => setEquipmentLeadId(event.target.value)}>
+              <option value="">Select active Crew Lead</option>
+              {techOptions.filter(tech => tech.operational_role === "Crew Lead").map(lead => (
+                <option key={lead.employee_id} value={lead.employee_id}>{lead.display_name}</option>
               ))}
             </select>
           </label>
@@ -1118,7 +1142,7 @@ function ScheduleModal({
         <button
           disabled={
             saving ||
-            (kind === "individual" && !employeeId) ||
+            (kind === "individual" && (!employeeId || !equipmentLeadId)) ||
             (kind === "crew" && !crewId)
           }
           className={`${primary} mt-5`}
