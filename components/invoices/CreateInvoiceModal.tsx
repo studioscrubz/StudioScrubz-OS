@@ -316,7 +316,7 @@ export function CreateInvoiceModal({
                 {items.map((line, index) => (
                   <div
                     key={line.id}
-                    className="grid gap-2 rounded-xl border p-3 sm:grid-cols-[1fr_90px_120px_110px_auto]"
+                    className="grid gap-2 rounded-xl border p-3 md:grid-cols-[minmax(0,1fr)_80px_100px_100px_auto]"
                   >
                     <input
                       aria-label="Description"
