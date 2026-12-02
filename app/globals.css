@@ -127,6 +127,15 @@ body {
   box-shadow: 0 1px 4px rgb(0 0 0 / 16%);
 }
 
+@media screen and (max-width: 767px) {
+  .workspace-shell .pwa-main {
+    overflow-wrap: anywhere;
+  }
+  .workspace-shell .pwa-main :is(input, select, textarea, button) {
+    max-inline-size: 100%;
+  }
+}
+
 @media (display-mode: standalone) and (max-width: 1023px) {
   .pwa-mobile-header {
     height: calc(4rem + env(safe-area-inset-top));
@@ -137,7 +146,7 @@ body {
     padding-bottom: env(safe-area-inset-bottom);
   }
   .pwa-main {
-    padding-bottom: calc(1.75rem + env(safe-area-inset-bottom));
+    padding-bottom: calc(1.25rem + env(safe-area-inset-bottom));
   }
 }
 
