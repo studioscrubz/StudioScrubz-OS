@@ -17,7 +17,7 @@ job.client={phone:'+12135550123',first_name:'Test'};
 job.client_phone='+12135550123';
 let trip=null;
 let photos=[];
-let gps={configured:false,radiusMeters:null,lastCheck:null,employeeChecks:[],exceptions:[]};
+let gps={configured:false,siteVerified:false,radiusMeters:null,lastCheck:null,employeeChecks:[],exceptions:[]};
 window.fixture={calls,call(name,...args){calls.push({name,args});switch(name){
 case 'getCrews':return Promise.resolve([...crews]);
 case 'createCrew':{const created={...args[0],id:'created',members:[],crew_lead:null};crews=[...crews,created];return Promise.resolve(created);}
@@ -46,7 +46,7 @@ case 'validateOperationalPhoto':return;
 case 'getJobsiteGpsSummary':return Promise.resolve({...gps});
 case 'getCurrentPosition':return Promise.resolve({latitude:34,longitude:-118,accuracy:5});
 case 'registerJobPropertyGpsByCrewLead':gps={...gps,configured:true,radiusMeters:args[2]};return Promise.resolve();
-case 'verifyJobsiteArrival':{const check={result:'Within Radius',checkedAt:new Date().toISOString(),distanceMeters:4,accuracyMeters:5};gps={...gps,lastCheck:check,employeeChecks:[{...check,employeeId:'lead'}]};return Promise.resolve(check);}
+case 'verifyJobsiteArrival':{const check={result:'Within Radius',checkedAt:new Date().toISOString(),distanceMeters:4,accuracyMeters:5};gps={...gps,siteVerified:true,lastCheck:check,employeeChecks:[{...check,employeeId:'lead'}]};return Promise.resolve(check);}
 case 'approveJobsiteGpsException':gps={...gps,exceptions:[{employeeId:'lead',approvedAt:new Date().toISOString()}]};return Promise.resolve();
 default:return Promise.resolve([]);
 }}};
