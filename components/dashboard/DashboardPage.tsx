@@ -327,13 +327,13 @@ function PreviewGroup({
           {rows.map((j) => (
             <div
               key={j.id}
-              className="grid grid-cols-[65px_1fr_auto] gap-2 rounded-lg bg-neutral-50 p-3 text-sm"
+              className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 gap-y-1 sm:grid-cols-[65px_minmax(0,1fr)_auto] rounded-lg bg-neutral-50 p-3 text-sm"
             >
               <b>{time(j.start_time)}</b>
               <span>
                 {j.client_name} · {j.service_name}
               </span>
-              <span className="text-xs text-neutral-500">
+              <span className="col-start-2 text-xs text-neutral-500 sm:col-start-auto">
                 {j.assigned_crew_name || "Unassigned"} · {j.status}
               </span>
             </div>
