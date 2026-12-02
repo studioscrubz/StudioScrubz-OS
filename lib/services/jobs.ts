@@ -427,6 +427,11 @@ export async function scheduleJob(
   await requestJobAttentionPush(job);
   return { ...job, status: current === "Ready to Schedule" ? "Scheduled" : current };
 }
+export async function getSoloJobEquipmentLead(jobId: string): Promise<string | null> {
+  const { data, error } = await getSupabaseClient().rpc("get_solo_job_equipment_lead", { p_job_id: jobId });
+  if (error) throw new Error(safeDatabaseMessage(error, "The equipment Crew Lead could not be loaded."));
+  return data;
+}
 export async function rescheduleJob(
   id: string,
   date: string,
@@ -435,6 +440,7 @@ export async function rescheduleJob(
   target: JobWorkerTarget,
   current: JobStatus,
   timeOffOverrideReason: string | null = null,
+  equipmentLeadId: string | null = null,
 ) {
   if (!date || !time)
     throw new Error("Scheduled date and start time are required.");
@@ -445,7 +451,7 @@ export async function rescheduleJob(
       : current === "Crew Assigned"
         ? "Scheduled"
         : current;
-  const { data, error } = await getSupabaseClient().rpc("schedule_job_with_time_off_protection", {
+  const { data, error } = await getSupabaseClient().rpc("schedule_job_with_equipment_lead", {
     p_job_id: id,
     p_scheduled_date: date,
     p_start_time: time,
@@ -454,6 +460,7 @@ export async function rescheduleJob(
     p_employee_id: target.kind === "individual" ? target.employeeId : null,
     p_crew_id: target.kind === "crew" ? target.crewId : null,
     p_override_reason: timeOffOverrideReason,
+    p_equipment_lead_id: equipmentLeadId,
   });
   if (error) throw new Error(safeDatabaseMessage(error, "Job schedule could not be saved."));
   const job = await getJobById(id).catch(() => operationalJob(data as Parameters<typeof operationalJob>[0]));
