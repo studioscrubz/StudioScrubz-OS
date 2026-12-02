@@ -108,7 +108,7 @@ language plpgsql stable security definer set search_path='' as $$
 declare lead uuid:=public.current_employee_id(); day date:=private.equipment_preparation_day();
         prep public.daily_equipment_preparations;
 begin
-  if public.current_user_role() is distinct from 'Crew Lead' or not private.inventory_kit_custodian() then
+  if coalesce(public.current_user_role(),'') not in ('Crew Lead','Manager','Master Admin') or not private.inventory_kit_custodian() then
     return null;
   end if;
   select * into prep from public.daily_equipment_preparations where lead_id=lead and work_date=day;
@@ -125,7 +125,7 @@ language plpgsql security definer set search_path='' as $$
 declare lead uuid:=public.current_employee_id(); day date:=private.equipment_preparation_day();
         prep public.daily_equipment_preparations; entry public.time_entries_operational_safe;
 begin
-  if public.current_user_role() is distinct from 'Crew Lead' or not private.inventory_kit_custodian() then
+  if coalesce(public.current_user_role(),'') not in ('Crew Lead','Manager','Master Admin') or not private.inventory_kit_custodian() then
     raise exception 'Crew Lead access is required.' using errcode='42501';
   end if;
   perform pg_advisory_xact_lock(hashtextextended('job-payroll-employee:'||lead::text,0));
@@ -147,7 +147,7 @@ language plpgsql security definer set search_path='' as $$
 declare lead uuid:=public.current_employee_id(); day date:=private.equipment_preparation_day();
         prep public.daily_equipment_preparations; entry public.time_entries; expected jsonb;
 begin
-  if public.current_user_role() is distinct from 'Crew Lead' or not private.inventory_kit_custodian() then
+  if coalesce(public.current_user_role(),'') not in ('Crew Lead','Manager','Master Admin') or not private.inventory_kit_custodian() then
     raise exception 'Crew Lead access is required.' using errcode='42501';
   end if;
   perform pg_advisory_xact_lock(hashtextextended('job-payroll-employee:'||lead::text,0));
@@ -228,7 +228,7 @@ begin
    raise exception 'Assigned technician required.' using errcode='42501';
  end if;
  select p.id into lead_user from public.user_profiles p
-  where p.employee_id=private.equipment_preparation_lead(p_job) and p.is_active and p.role='Crew Lead'
+  where p.employee_id=private.equipment_preparation_lead(p_job) and p.is_active and p.role in ('Crew Lead','Manager','Master Admin')
   order by p.id limit 1;
  if lead_user is null then raise exception 'The assigned equipment Crew Lead is no longer active.'; end if;
  if exists(select 1 from public.job_equipment_handoffs where job_id=p_job and acknowledged_at is null) then raise exception 'Acknowledge outstanding equipment handoffs first'; end if;
