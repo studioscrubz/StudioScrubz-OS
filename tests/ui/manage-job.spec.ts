@@ -96,7 +96,7 @@ test('persisted finished-photo counts update on upload and deletion; missing pho
  await expect(page.locator('summary').filter({hasText:'Job Time'})).toContainText('Running · 01:');
 });
 
-test('GPS summary tracks setup, exceptions and verified lead arrival',async({page})=>{
+test('GPS section disappears after successful site verification',async({page})=>{
  await page.goto('/');const summary=page.locator('summary').filter({hasText:'Job-site GPS'});
  await expect(summary).toContainText('Setup Required');await summary.click();
  await page.getByText('Manager exception (not GPS verified)',{exact:true}).click();
@@ -104,7 +104,7 @@ test('GPS summary tracks setup, exceptions and verified lead arrival',async({pag
  await page.getByRole('button',{name:'Record exception',exact:true}).click();await expect(summary).toContainText('Setup Required');
  page.on('dialog',dialog=>dialog.accept());await page.getByRole('button',{name:'Set property GPS from my current location'}).click();
  await expect(summary).toContainText('Awaiting Verification');await page.getByRole('button',{name:'Verify site using GPS'}).click();
- await expect(summary).toContainText('Verified');
+ await expect(summary).toHaveCount(0);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
 
