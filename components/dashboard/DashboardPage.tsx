@@ -76,7 +76,7 @@ export function DashboardPage() {
   return (
     <>
       <Header />
-      {profile?.role === "Crew Lead" && <DailyEquipmentPreparation />}
+      {profile?.employee_id && ["Crew Lead", "Manager", "Master Admin"].includes(profile.role) && <DailyEquipmentPreparation />}
       {error && (
         <div className="mt-5 flex items-center justify-between rounded-xl bg-red-50 p-4 text-sm font-bold text-red-700">
           <span>{error}</span>
