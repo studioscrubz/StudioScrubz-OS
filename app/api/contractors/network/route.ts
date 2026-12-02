@@ -1,4 +1,5 @@
 import "server-only";
+import { scheduleAttentionPushAfterResponse } from "@/lib/push/postResponse";
 import {createHash} from "node:crypto";
 import {createSupabaseAdminClient} from "@/lib/supabase/admin";
 import {contractorContext,requireInternal,requireMaster,required,optional,uuid,noCache,handleContractorError,ContractorAccessError} from "@/lib/contractors/server";
@@ -81,5 +82,6 @@ export async function POST(request:Request){try{
  if(input.websiteConfirm)return noCache({ok:true});
  if(input.consent!==true)throw new ContractorAccessError("Please confirm your application.",400);
  const {error}=await db.from("partner_network_applications").insert({company_name:required(input.companyName,"company name",200),contact_name:required(input.contactName,"contact name",160),email,phone:optional(input.phone,60)??"",partnership_type,division,details:optional(input.details,2000)??""});if(error)throw error;
+ scheduleAttentionPushAfterResponse();
  return noCache({ok:true});
  }catch(e){return handleContractorError(e);}}

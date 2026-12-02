@@ -13,7 +13,7 @@ import { getAssignedFieldWalkthroughs } from "@/lib/services/fieldWalkthroughs";
 import { getWalkthroughs } from "@/lib/services/walkthroughs";
 import { getEstimates } from "@/lib/services/estimates";
 import { getSupabaseClient } from "@/lib/supabase/client";
-import type { AttentionItem, AttentionStateRecord, AttentionSummary, AttentionView } from "@/types/attention";
+import type { ApplicationAttention, AttentionItem, AttentionStateRecord, AttentionSummary, AttentionView } from "@/types/attention";
 import { getPublicSiteUrl } from "@/lib/publicSiteUrl";
 import type { CommunicationComposerContext } from "@/types/clientCommunication";
 import { isRecurringFrequency } from "@/lib/scheduling/frequency";
@@ -61,11 +61,17 @@ async function getContractorRequestReviews(){
   return data;
 }
 
+async function getApplicationAttention(): Promise<ApplicationAttention[]> {
+  const response = await fetch("/api/attention/applications", { cache: "no-store" });
+  if (!response.ok) throw new Error("Application alerts could not be loaded.");
+  return response.json();
+}
+
 export async function getAttentionItems(view: AttentionView = "Active"): Promise<AttentionItem[]> {
   const badgeRequest = beginAppBadgeSync();
   const profile = await getCurrentProfile();
   if (!profile?.is_active) throw new Error("An active StudioScrubz profile is required.");
-  const [estimates, jobs, walkthroughs, proposals, agreements, invoices, financiallyResolvedJobIds, communications, timeEntries, states, settings, equipmentResponsibilityTasks, timeOffNotifications, contractorRequestReviews, inventoryRequests] = await Promise.all([
+  const [estimates, jobs, walkthroughs, proposals, agreements, invoices, financiallyResolvedJobIds, communications, timeEntries, states, settings, equipmentResponsibilityTasks, timeOffNotifications, contractorRequestReviews, inventoryRequests, applicationAlerts] = await Promise.all([
     hasPermission(profile, "estimates.view") ? getEstimates() : Promise.resolve([]),
     hasPermission(profile, "jobs.view") ? getJobs() : Promise.resolve([]),
     hasPermission(profile, "walkthroughs.view") ? getWalkthroughs() : Promise.resolve([]),
@@ -81,6 +87,12 @@ export async function getAttentionItems(view: AttentionView = "Active"): Promise
     getMyTimeOffNotifications().catch(() => []),
     hasPermission(profile, "contractors.view") ? getContractorRequestReviews() : Promise.resolve([]),
     hasPermission(profile, "inventory.manage") ? getInventoryRestockAlerts() : Promise.resolve([]),
+    hasPermission(profile, "jobApplications.manage") || hasPermission(profile, "contractors.view")
+      ? getApplicationAttention().catch(error => {
+          console.error("Attention application alerts failed", error);
+          return [];
+        })
+      : Promise.resolve([]),
   ]);
   const [jobRouteIds, agreementRoutes] = await Promise.all([
     hasPermission(profile, "jobs.view")
@@ -139,7 +151,7 @@ export async function getAttentionItems(view: AttentionView = "Active"): Promise
   });
   const {data:jobAssignmentEvents,error:assignmentEventError}=await getSupabaseClient().from("job_assignment_events").select("*").eq("recipient_user_id",profile.id).order("created_at",{ascending:false}).limit(200);
   if(assignmentEventError)throw assignmentEventError;
-  const input: AttentionRuleInput = { inventoryRequests, jobAssignmentEvents:jobAssignmentEvents??[], equipmentResponsibilityTasks, timeOffNotifications, contractorRequestReviews, assignedOperationalJobIds, assignedEvents, porterNotifications, laborThresholdEvents: laborThresholdRows as JobLaborThresholdEvent[], fieldDiscoveries: discoveries.data ?? [], changeRequestDecisions: decisions.data ?? [], assignedWalkthroughs, profile, estimates, jobs, walkthroughs, proposals, agreements, invoices, financiallyResolvedJobIds, communications, timeEntries, states, timezone: settings?.timezone ?? null, jobRouteIds, agreementProposalIds: (agreementRoutes.data ?? []).map((row) => row.proposal_id), contractJobIds };
+  const input: AttentionRuleInput = { inventoryRequests, applicationAlerts, jobAssignmentEvents:jobAssignmentEvents??[], equipmentResponsibilityTasks, timeOffNotifications, contractorRequestReviews, assignedOperationalJobIds, assignedEvents, porterNotifications, laborThresholdEvents: laborThresholdRows as JobLaborThresholdEvent[], fieldDiscoveries: discoveries.data ?? [], changeRequestDecisions: decisions.data ?? [], assignedWalkthroughs, profile, estimates, jobs, walkthroughs, proposals, agreements, invoices, financiallyResolvedJobIds, communications, timeEntries, states, timezone: settings?.timezone ?? null, jobRouteIds, agreementProposalIds: (agreementRoutes.data ?? []).map((row) => row.proposal_id), contractJobIds };
   const result = buildAttentionItems(input, view);
   const actionableKeys = new Set(result.allKeys);
   await removeResolvedAttentionStates(profile.id, states.filter((state) => !actionableKeys.has(state.attention_key)));
@@ -151,6 +163,7 @@ export type AssignedWalkthroughAttention = { id: string; employeeId: string; dat
 
 export type AttentionRuleInput = {
   inventoryRequests?: RestockRequest[];
+  applicationAlerts?: ApplicationAttention[];
   jobAssignmentEvents?: JobAssignmentEvent[];
   equipmentResponsibilityTasks?: EquipmentResponsibilityAttention[];
   timeOffNotifications?: TimeOffNotification[];
@@ -193,6 +206,17 @@ export function buildAttentionItems(input: AttentionRuleInput, view: AttentionVi
   if (hasPermission(profile, "inventory.manage")) for (const request of input.inventoryRequests ?? []) {
     if (["completed", "declined", "cancelled"].includes(request.status)) continue;
     items.push(item(`inventory-restock:${request.id}:${request.status}:${request.issued_quantity}`, "Inventory Action Required", request.priority === "urgent" ? "Urgent" : "Attention", "Inventory & Equipment", "Inventory replenishment requires action", `${request.item_key} | ${request.priority} | ${request.reason}`, "Inventory Request", request.id, null, request.item_key, null, null, request.created_at, "/inventory", "Review Restocking"));
+  }
+  for (const application of input.applicationAlerts ?? []) {
+    const job = application.kind === "job";
+    if (!hasPermission(profile, job ? "jobApplications.manage" : "contractors.view")) continue;
+    const type = job ? "New Job Application" : "New Partner Application";
+    items.push(item(
+      `application:${application.kind}:${application.id}`, type, "Attention", "Applications", type,
+      job ? "A Careers application is ready for review." : "A Partner Network application is ready for review.",
+      job ? "Job Application" : "Partner Application", application.id, null, null, null, null,
+      application.created_at, job ? "/applications" : "/contractors/network", "Review Applications",
+    ));
   }
   const jobsWithAssignmentEvents = new Set<string>();
   for(const event of input.jobAssignmentEvents??[]){
