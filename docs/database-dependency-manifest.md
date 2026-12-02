@@ -292,3 +292,5 @@ Contractor recurring visits use `schedule_contractor_opportunity_visits` (authen
 - `20261130160000_partner_network_applications.sql` defines `partner_network_applications`, `partner_network_rate_limits`, and the service-role-only `consume_partner_network_rate_limit` RPC. The application route uses the RPC to meter submissions.
 - Contractor payment workflows read `contractor_payment_agreements` and `contractor_payment_controls` through the authenticated contractor API.
 - `20261130165000_contractor_insurance_certificates.sql` defines the RLS-enabled `contractor_insurance_certificates` registry and the private `contractor-insurance-private` bucket. The insurance route scopes certificate access to the company before downloading a PDF.
+
+- `20261202235000_solo_job_equipment_lead.sql` adds `solo_job_equipment_leads`, `get_solo_job_equipment_lead` and `schedule_job_with_equipment_lead` for assigning the Crew Lead responsible for a solo technician’s equipment clearance.

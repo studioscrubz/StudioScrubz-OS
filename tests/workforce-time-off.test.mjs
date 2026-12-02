@@ -78,7 +78,10 @@ test("job scheduling conflicts are enforced and audited by PostgreSQL", () => {
 });
 
 test("Schedule uses the atomic protected RPC and requires a reason for absence overrides", () => {
-  assert.match(jobsService, /rpc\("schedule_job_with_time_off_protection"/);
+  const scheduleWithLead = readFileSync(new URL("../supabase/migrations/20261202235000_solo_job_equipment_lead.sql", import.meta.url), "utf8");
+  assert.match(jobsService, /rpc\("schedule_job_with_equipment_lead"/);
+  assert.match(scheduleWithLead, /scheduled := public\.schedule_job_with_time_off_protection\(/);
+  assert.match(scheduleWithLead, /operational_role='Crew Lead'/);
   assert.match(jobsService, /p_override_reason: timeOffOverrideReason/);
   assert.match(schedule, /minimum 10 characters/);
   assert.match(schedule, /void submit\(reason\)/);

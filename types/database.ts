@@ -2268,6 +2268,8 @@ export interface Database {
       review_employee_time_off_request: { Args: { p_request_id: string; p_decision: string; p_notes?: string }; Returns: unknown };
       get_my_time_off_notifications: { Args: Record<PropertyKey, never>; Returns: unknown[] };
       schedule_job_with_time_off_protection: { Args: { p_job_id: string; p_scheduled_date: string; p_start_time: string; p_estimated_duration: number; p_assignment_kind: string; p_employee_id?: string | null; p_crew_id?: string | null; p_override_reason?: string | null }; Returns: unknown };
+      schedule_job_with_equipment_lead: { Args: { p_job_id: string; p_scheduled_date: string; p_start_time: string; p_estimated_duration: number; p_assignment_kind: string; p_employee_id: string | null; p_crew_id: string | null; p_override_reason: string | null; p_equipment_lead_id: string | null }; Returns: unknown };
+      get_solo_job_equipment_lead: { Args: { p_job_id: string }; Returns: string | null };
       update_job_schedule_with_time_off_protection: { Args: { p_job_id: string; p_scheduled_date: string; p_start_time?: string | null; p_estimated_duration?: number | null; p_override_reason?: string | null }; Returns: unknown };
       assign_job_worker_with_time_off_protection: { Args: { p_job_id: string; p_assignment_kind: string; p_employee_id?: string | null; p_crew_id?: string | null; p_override_reason?: string | null }; Returns: unknown };
       prepare_marketing_material_delivery: {
