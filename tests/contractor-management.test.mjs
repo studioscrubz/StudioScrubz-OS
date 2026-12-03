@@ -243,13 +243,25 @@ test("completed portal jobs use the active linked client and exclude foreign ass
  assert.match(portal,/<PortalPanel title="Completed jobs">[\s\S]*?job\.client_name[\s\S]*?job\.job_number/);
 });
 
-test("portal opens new requests for confirmation and keeps other details collapsed until selected",()=>{
+test("portal confirms the submitted terms in one step and opens the saved request",()=>{
  const portal=read("components/contractors/ContractorPortal.tsx");
- assert.match(portal,/setOpportunityId\(current=>body\.opportunities\?\.some[^\n]+\?current:""\)/);
- assert.match(portal,/setSubmittedRequestId\(r.opportunity.id\);setOpportunityId\(r.opportunity.id\);setTab\("jobs"\)/);
- assert.match(portal,/await action\("confirmOffer"[\s\S]*?if\(result\)[\s\S]*?setOpportunityId\(current=>current===chosen.id\?"":current\)/);
- assert.match(portal,/onClick=\{\(\)=>setOpportunityId\(x\.id\)\}/);
+ const route=read("app/api/contractors/route.ts");
+ assert.match(portal,/confirmedSubmission:true/);
+ assert.match(portal,/resetJobForm\(\);\s*openRequest\(id\)/);
+ assert.match(portal,/onClick=\{\(\)=>openRequest\(x\.id\)\}/);
  assert.match(portal,/chosen&&<PortalPanel title=\{chosen.opportunity_number\}/);
+ assert.match(route,/confirmedSubmission=!importing&&input.confirmedSubmission===true/);
+ assert.match(route,/status:"Awaiting Approval",final_scope:values.scope_of_work,agreed_amount:proposed,partner_confirmed_at/);
+});
+
+test("portal scope decisions resolve only sent changes belonging to the selected partner job",()=>{
+ const route=read("app/api/contractors/route.ts");
+ const handler=route.slice(route.indexOf('if(action==="decideScopeChange")'),route.indexOf('if(action==="declineCounteroffer")'));
+ assert.match(handler,/requirePartner\(ctx\)/);
+ assert.match(handler,/partnerOpportunity\(ctx,uuid\(input.opportunityId\)\)/);
+ assert.match(handler,/eq\("job_id",opp.linked_job_id\)/);
+ assert.match(handler,/change.status!=="Sent"/);
+ assert.match(handler,/session.rpc\("decide_change_request_by_token"/);
 });
 
 test("OS review stays closed until a request is selected or opened from a review link",()=>{
