@@ -136,3 +136,25 @@ test('small ON MY WAY and ARRIVED buttons stay at the top right of service time'
  await manage.click();await expect.poll(()=>page.evaluate(()=>window.fixture.calls.some(c=>c.name==='openManageJob'))).toBe(true);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
+
+test('Google Calendar settings actions fit inside their panel', async ({page}) => {
+ await page.goto('/?calendar-settings');
+ const panel = page.getByRole('heading', {name:'Google Calendar', exact:true}).locator('..');
+ await expect(panel.getByText('Connected', {exact:false}).first()).toBeVisible();
+ const panelBounds = await panel.boundingBox();
+ expect(panelBounds).not.toBeNull();
+ for (const action of [
+  panel.getByRole('button', {name:'Save / Test Connection'}),
+  panel.getByRole('link', {name:'Reconnect'}),
+  panel.getByRole('button', {name:'Disconnect'}),
+ ]) {
+  await expect(action).toBeVisible();
+  const bounds = await action.boundingBox();
+  expect(bounds).not.toBeNull();
+  expect(bounds!.x).toBeGreaterThanOrEqual(panelBounds!.x);
+  expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(panelBounds!.x + panelBounds!.width);
+  expect(bounds!.height).toBeGreaterThanOrEqual(44);
+ }
+ await expect(panel.getByText('Apple CarPlay Calendar instructions')).toBeHidden();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});

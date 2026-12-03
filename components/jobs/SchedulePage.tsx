@@ -543,21 +543,24 @@ export function SchedulePage({ scheduledJobIds, scheduledClientIds, initialDate 
           )}
           {view === "Month" && (
             <div className="mt-6 overflow-x-auto rounded-2xl border border-[#143d1a]/20">
-              <div className="grid min-w-[700px] grid-cols-7 bg-[#143d1a] text-center text-xs font-bold text-white">
-                {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day) => <div key={day} className="p-3">{day}</div>)}
+              <div className="grid grid-cols-7 md:min-w-[700px] bg-[#143d1a] text-center text-xs font-bold text-white">
+                {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day) => <div key={day} className="px-0.5 py-2 md:p-3">{day}</div>)}
               </div>
-              <div className="grid min-w-[700px] grid-cols-7">
+              <div className="grid grid-cols-7 md:min-w-[700px]">
                 {monthCells.map((date) => {
                   const dayEvents = dated.filter((event) => event.date === date).sort(byEventTime);
                   const inMonth = date.slice(0, 7) === selectedDate.slice(0, 7);
                   return (
-                    <div key={date} className={`min-h-32 border-b border-r p-2 ${inMonth ? "bg-white" : "bg-neutral-100"}`}>
-                      <button type="button" onClick={() => { setSelectedDate(date); setView("Day"); }} className={`mb-2 rounded-full px-2 py-1 text-sm font-bold hover:bg-[#edf4ec] ${date === today() ? "bg-[#143d1a] text-white hover:text-[#143d1a]" : inMonth ? "text-[#143d1a]" : "text-neutral-400"}`} aria-label={`View ${pretty(date)}`}>{Number(date.slice(8))}</button>
-                      <div className="space-y-1">
+                    <div key={date} className={`min-w-0 border-b border-r p-0.5 md:min-h-32 md:p-2 ${inMonth ? "bg-white" : "bg-neutral-100"}`}>
+                      <button type="button" onClick={() => { setSelectedDate(date); setView("Day"); }} className={`flex min-h-11 w-full flex-col items-center justify-center rounded-md text-xs font-bold md:mb-2 md:min-h-0 md:w-auto md:rounded-full md:px-2 md:py-1 md:text-sm hover:bg-[#edf4ec] ${date === today() ? "bg-[#143d1a] text-white hover:text-[#143d1a]" : inMonth ? "text-[#143d1a]" : "text-neutral-400"}`} aria-label={`View ${pretty(date)}${dayEvents.length ? `, ${dayEvents.length} scheduled` : ""}`}>
+                        {Number(date.slice(8))}
+                        {dayEvents.length > 0 && <span className="text-[10px] md:hidden" aria-hidden="true">{dayEvents.length}</span>}
+                      </button>
+                      <div className="hidden space-y-1 md:block">
                         {dayEvents.slice(0, 3).map((event) => (
                           <button key={`${event.kind}-${event.id}`} type="button" onClick={() => { if (event.kind === "Job") setDetail(event.job); else if (event.kind === "Internal Event") setInternalDetail(event.internalEvent); else { setSelectedDate(date); setView("Day"); } }} className="block w-full truncate rounded bg-[#edf4ec] px-2 py-1 text-left text-[11px] text-[#143d1a]" title={event.kind === "Job" ? (event.job.client_name ?? "Job") : event.kind === "Internal Event" ? event.internalEvent.title : event.kind === "Recurring Service" ? (event.occurrence.agreement.client?.company_name || event.occurrence.agreement.service_name) : walkthroughClient(event.walkthrough)}>{event.time ? `${formatTime(event.time)} ` : ""}{event.kind === "Job" ? `${event.job.client_name || "Job"} · ${jobBedBathCompact(event.job.property)}` : event.kind === "Internal Event" ? event.internalEvent.title : event.kind === "Recurring Service" ? (event.occurrence.agreement.client?.company_name || event.occurrence.agreement.service_name) : walkthroughClient(event.walkthrough)}</button>
                         ))}
-                        {dayEvents.length > 3 && <button type="button" onClick={() => { setSelectedDate(date); setView("Day"); }} className="text-xs font-semibold text-[#143d1a]">+${dayEvents.length - 3} more</button>}
+                        {dayEvents.length > 3 && <button type="button" onClick={() => { setSelectedDate(date); setView("Day"); }} className="text-xs font-semibold text-[#143d1a]">+{dayEvents.length - 3} more</button>}
                       </div>
                     </div>
                   );

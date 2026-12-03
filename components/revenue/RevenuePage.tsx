@@ -319,10 +319,10 @@ function Chart({ rows }: { rows: RevenueReport["overTime"] }) {
       {rows.map((x) => (
         <div
           key={x.key}
-          className="grid grid-cols-[90px_1fr_110px] items-center gap-3 text-sm"
+          className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 text-sm sm:grid-cols-[90px_minmax(0,1fr)_110px]"
         >
           <span>{x.label}</span>
-          <div className="h-3 rounded-full bg-neutral-100">
+          <div className="col-span-2 row-start-2 h-3 rounded-full bg-neutral-100 sm:col-span-1 sm:row-start-auto">
             <div
               className="h-3 rounded-full bg-[#d4af37]"
               style={{ width: `${Math.max((x.amount / max) * 100, 1)}%` }}

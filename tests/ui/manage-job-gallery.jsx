@@ -2,6 +2,8 @@
 import { createRoot } from 'react-dom/client';
 import { JobModal, JobCard } from '../../components/jobs/JobsPage';
 import { CrewManager } from '../../components/employees/CrewManager';
+import { AppShell } from '../../components/layout/AppShell';
+import { GoogleCalendarSettings } from '../../components/settings/GoogleCalendarSettings';
 
 const employee = (id,first_name,last_name) => ({id,first_name,last_name,preferred_name:null,employment_status:'Active',department:'Scrub Technicians'});
 const lead=employee('lead','Crystal','Garcia'),member=employee('member','Kris','Greer');
@@ -52,14 +54,18 @@ default:return Promise.resolve([]);
 }}};
 const nativeFetch=window.fetch.bind(window);
 let calendarStatus='Pending';
-window.fetch=(input,init)=>{
+window.fetch=async(input,init)=>{
  if(!String(input).startsWith('/api/integrations/google-calendar/'))return nativeFetch(input,init);
+ if(String(input).endsWith('/settings'))return Response.json({connected:true,connected_account_email:'operations.calendar@long-business-domain.example',calendar_id:'primary',auto_create_events:true,send_tech_invites:true,sync_job_changes:true,cancel_event_on_job_cancel:true,default_duration_minutes:120});
+ if(String(input).endsWith('/calendars'))return Response.json({calendars:[{id:'primary',name:'Operations calendar for all locations',primary:true}]});
  if(init?.method==='POST')calendarStatus='Synced';
  return Promise.resolve(new Response(JSON.stringify({sync_status:calendarStatus,event_html_link:'https://calendar.google.com/calendar/event?test'}),{status:200,headers:{'Content-Type':'application/json'}}));
 };
 const mutate=async(fn)=>{try{await fn();}catch(e){console.error(e);}};
 const readonly=new URLSearchParams(location.search).has('readonly');
-createRoot(document.getElementById('root')).render(new URLSearchParams(location.search).has('crews')
+createRoot(document.getElementById('root')).render(new URLSearchParams(location.search).has('calendar-settings')
+ ? <AppShell><GoogleCalendarSettings/></AppShell>
+ : new URLSearchParams(location.search).has('crews')
  ? <CrewManager employees={[lead,member]} close={()=>{}} changed={async()=>{}}/>
  : new URLSearchParams(location.search).has('card')
  ? <JobCard job={job} open={()=>calls.push({name:'openManageJob',args:[]})} timeEntries={[]} employeeId="lead" role="Master Admin" activeCrew={crew} activeTechs={[]} canComplete canDelete={false} busy={false} requestDelete={()=>{}} act={mutate}/>

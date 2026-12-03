@@ -507,7 +507,7 @@ function Trend({
       {rows.map((row) => (
         <div
           key={row.key}
-          className="grid grid-cols-[minmax(110px,150px)_1fr_minmax(105px,auto)] items-center gap-3 text-sm"
+          className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 text-sm sm:grid-cols-[minmax(110px,150px)_minmax(0,1fr)_auto]"
         >
           <span>
             <b className="block text-[#143d1a]">
@@ -519,7 +519,7 @@ function Trend({
             </span>
           </span>
 
-          <div className="h-3 rounded-full bg-neutral-100">
+          <div className="col-span-2 row-start-2 h-3 rounded-full bg-neutral-100 sm:col-span-1 sm:row-start-auto">
             <div
               className="h-3 rounded-full bg-[#d4af37]"
               style={{
