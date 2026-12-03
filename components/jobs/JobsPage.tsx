@@ -1211,7 +1211,7 @@ function JobDiscoveriesPanel({ jobId, role, prefillDescription, clearPrefill, cr
   }
 
   return <section>
-    <div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="text-lg font-extrabold text-[#143d1a]">Field Discoveries</h3><p className="mt-1 text-sm text-neutral-600">Document unexpected conditions or work found on site. A discovery does not authorize additional work.</p></div>{mayCreate && <button type="button" className={primary} onClick={() => setShowForm((current) => !current)}>+ Add Discovery</button>}</div>
+    <div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="text-lg font-extrabold text-[#143d1a]">Field Discoveries</h3><p className="mt-1 text-sm text-neutral-600">Send photos and notes to Operations if the work is different from the agreed scope. Wait for approval before doing the extra work.</p></div>{mayCreate && <button type="button" className={primary} onClick={() => setShowForm((current) => !current)}>Scope Is Different</button>}</div>
     {discoveryError && <p role="alert" className="mt-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm font-bold text-red-700">{discoveryError}</p>}
     {notice && <p className="mt-4 rounded-xl border border-green-200 bg-green-50 p-3 text-sm font-bold text-green-800">{notice}</p>}
     {showForm && <form onSubmit={submitDiscovery} className="mt-5 grid gap-4 rounded-xl border border-[#143d1a]/20 bg-[#f6f8f5] p-4 sm:grid-cols-2">

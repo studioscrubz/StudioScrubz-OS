@@ -315,15 +315,18 @@ async function list(ctx:ContractorContext,includeInvoiceTotals:boolean,includeSc
  const linkedIds=(opportunities.data??[]).map(x=>x.linked_job_id).filter((x):x is string=>Boolean(x));
  const approvedJobIds=(opportunities.data??[]).filter(x=>Boolean(x.quality_approved_at))
   .map(x=>x.linked_job_id).filter((x):x is string=>Boolean(x));
- const [upcomingJobs,jobs,invoices,invoiceHistory,completedJobs]=await Promise.all([
+ const [upcomingJobs,jobs,invoices,invoiceHistory,completedJobs,scopeChanges]=await Promise.all([
   upcomingContractorJobs(db,clientId?[clientId]:[]),
   linkedIds.length?db.from("jobs").select("id,status,scheduled_date,start_time,completed_at").in("id",linkedIds):Promise.resolve({data:[],error:null}),
   approvedJobIds.length?db.from("invoices").select("id,job_id,invoice_number,status,total,amount_paid,due_date").in("job_id",approvedJobIds).is("archived_at",null).neq("status","Cancelled"):Promise.resolve({data:[],error:null}),
   contractorInvoiceHistory(db,companyId,clientId),
   completedContractorJobs(db,companyId,clientId),
+  linkedIds.length ? db.from("change_requests").select("id,job_id,title,description,price_impact,time_impact_minutes,status")
+    .in("job_id",linkedIds).in("status",["Sent","Approved","Declined"]).order("created_at",{ascending:false}).limit(500)
+    : Promise.resolve({data:[],error:null}),
  ]);
- if(jobs.error||invoices.error)throw jobs.error??invoices.error;
- return {role:ctx.role,company:publicCompany,viewerId:ctx.userId,upcomingJobs,invoiceHistory,completedJobs,operationsManager:manager?{name:manager.display_name??"Operations Manager"}:null,opportunities:effectiveOpportunityStatuses(opportunities.data??[],jobs.data??[],invoices.data??[]),offers:offers.data,messages,
+ if(jobs.error||invoices.error||scopeChanges.error)throw jobs.error??invoices.error??scopeChanges.error;
+ return {role:ctx.role,company:publicCompany,viewerId:ctx.userId,upcomingJobs,invoiceHistory,completedJobs,scopeChanges:scopeChanges.data,operationsManager:manager?{name:manager.display_name??"Operations Manager"}:null,opportunities:effectiveOpportunityStatuses(opportunities.data??[],jobs.data??[],invoices.data??[]),offers:offers.data,messages,
   documents:ctx.role==="Company Admin"?documents.data:(documents.data??[]).filter(x=>x.category!=="Tax"),
   jobs:jobs.data,invoices:invoices.data};
 }
@@ -585,6 +588,8 @@ export async function POST(request:Request){
    if(editing&&editing.submitted_by!==ctx.userId)throw new ContractorAccessError("Only the contractor who submitted this request can edit it.");
    if(editing&&(editing.linked_job_id||editing.internal_confirmed_at||!editableContractorRequestStatuses.includes(editing.status)))
     throw new ContractorAccessError("This request is locked.",409);
+   if(editing?.status==="Negotiating"&&editing.final_scope&&editing.agreed_amount!=null)
+    throw new ContractorAccessError("Respond to the counteroffer before editing the request.",409);
    if(editing&&input.updatedAt!==editing.updated_at)
     throw new ContractorAccessError("This request changed. Reload it before editing.",409);
    const date=required(input.requestedDate,"service date",10);
@@ -682,10 +687,13 @@ export async function POST(request:Request){
     proposed_amount:proposed,pricing_basis:required(input.pricingBasis??"Flat Price","pricing basis",80),
     special_instructions:optional(input.instructions,5000),access_arrangements:optional(input.access,2500),
    };
+   const confirmedSubmission=!importing&&input.confirmedSubmission===true;
+   const summary=confirmedSubmission
+    ? {status:"Awaiting Approval",final_scope:values.scope_of_work,agreed_amount:proposed,partner_confirmed_at:new Date().toISOString()}
+    : {status:"New Opportunity",final_scope:null,agreed_amount:null,partner_confirmed_at:null};
    if(editing){
     const {data,error}=await db.from("contractor_opportunities").update({...values,
-     request_revision:editing.request_revision+1,updated_at:new Date().toISOString(),status:"New Opportunity",
-     final_scope:null,agreed_amount:null,partner_confirmed_at:null,internal_confirmed_at:null,
+     request_revision:editing.request_revision+1,updated_at:new Date().toISOString(),...summary,internal_confirmed_at:null,
     }).eq("id",editing.id).eq("company_id",companyId).eq("submitted_by",ctx.userId)
      .eq("updated_at",editing.updated_at).in("status",editableContractorRequestStatuses)
      .is("linked_job_id",null).is("internal_confirmed_at",null).select("id,opportunity_number").maybeSingle();
@@ -705,8 +713,8 @@ export async function POST(request:Request){
     :uuid(input.externalReference);
    const {data,error}=await db.from("contractor_opportunities").insert({...values,
     company_id:companyId,submitted_by:submitterId,external_reference:externalRef,
-    ...(importing&&!manualEntry?{status:"Awaiting Approval",agreed_amount:proposed,final_scope:values.scope_of_work,
-     partner_confirmed_at:new Date().toISOString()}:{}),
+    ...(confirmedSubmission ? summary : importing&&!manualEntry ? {status:"Awaiting Approval",agreed_amount:proposed,final_scope:values.scope_of_work,
+     partner_confirmed_at:new Date().toISOString()} : {}),
    }).select("id,opportunity_number").single();
    if(error){if(error.code==="23505"&&error.message.includes("contractor_opportunities_held_start_idx"))throw new ContractorAccessError("That start time is already reserved. Choose another time.",409);if(error.code==="23505")throw new ContractorAccessError("This external reference was already submitted.",409);throw error;}
    scheduleAttentionPushAfterResponse();
@@ -768,9 +776,43 @@ export async function POST(request:Request){
    await audited(ctx,{companyId:opp.company_id,opportunityId:opp.id,type:status});
    return noCache({ok:true,status});
   }
+  if(action==="decideScopeChange"){
+   requirePartner(ctx);
+   if(ctx.role!=="Company Admin")throw new ContractorAccessError("Company Admin access is required to decide scope changes.",403);
+   const opp=await partnerOpportunity(ctx,uuid(input.opportunityId));
+   if(!opp.linked_job_id)throw new ContractorAccessError("This request has no confirmed job.",409);
+   const decision=input.decision;
+   if(input.confirmed!==true|| (decision!=="Approved"&&decision!=="Declined"))
+    throw new ContractorAccessError("Confirm your decision.",400);
+   const name=required(input.name,"your full name",200);
+   const {data:change,error:lookupError}=await db.from("change_requests").select("public_token,status")
+    .eq("id",uuid(input.changeId)).eq("job_id",opp.linked_job_id).maybeSingle();
+   if(lookupError)throw lookupError;
+   if(!change||change.status!=="Sent")throw new ContractorAccessError("This change is no longer awaiting a decision.",409);
+   const session=await createSupabaseServerClient();
+   const {error}=await session.rpc("decide_change_request_by_token",{
+    p_token:change.public_token,p_client_name:name,p_consent:true,p_decision:decision,
+   });
+   if(error)throw new ContractorAccessError(error.message,409);
+   scheduleAttentionPushAfterResponse();
+   return noCache({ok:true});
+  }
+  if(action==="declineCounteroffer"){
+   requirePartner(ctx);
+   const opp=await partnerOpportunity(ctx,uuid(input.opportunityId));
+   if(opp.status!=="Negotiating"||opp.linked_job_id||!opp.final_scope||opp.agreed_amount==null||input.updatedAt!==opp.updated_at)
+    throw new ContractorAccessError("This counteroffer changed. Reload to review the current terms.",409);
+   const {data,error}=await db.from("contractor_opportunities").update({status:"Declined",updated_at:new Date().toISOString()})
+    .eq("id",opp.id).eq("company_id",ctx.companyId).eq("status","Negotiating").eq("updated_at",opp.updated_at).select("id").maybeSingle();
+   if(error)throw error;
+   if(!data)throw new ContractorAccessError("This counteroffer changed. Reload and try again.",409);
+   await audited(ctx,{companyId:opp.company_id,opportunityId:opp.id,type:"Partner Declined Counteroffer"});
+   await notify(ctx,"Counteroffer declined",`The contractor declined the counteroffer for ${opp.opportunity_number}.`,opp.company_id,opp.id,"internal");
+   return noCache({ok:true});
+  }
   if(action==="offer"){
-   const opp=ctx.type==="internal"?await internalOpportunity(ctx,uuid(input.opportunityId)):
-    await partnerOpportunity(ctx,uuid(input.opportunityId));
+   requireInternal(ctx);
+   const opp=await internalOpportunity(ctx,uuid(input.opportunityId));
    const amount=money(input.amount),scope=required(input.scope,"counteroffer scope",10000);
    const {data:offerId,error}=await db.rpc("record_contractor_offer",{
     p_opportunity_id:opp.id,p_actor:ctx.userId,p_amount:amount,p_scope:scope,
@@ -778,7 +820,7 @@ export async function POST(request:Request){
    });
    if(error)throw new ContractorAccessError(error.message,409);
    await notify(ctx,"Contractor counteroffer",`A counteroffer was submitted for opportunity ${opp.opportunity_number}.`,opp.company_id,opp.id,
-    ctx.type==="partner"?"internal":"contractor");
+    "contractor");
    return noCache({offerId});
   }
   if(action==="confirmOffer"||action==="confirmImportedDispatch"){

@@ -21,7 +21,7 @@ export async function sendContractorWelcome(company: { id: string; name: string;
     "We're excited to establish this partnership and look forward to working together. Use the StudioScrubz Contractor Portal to manage subcontracted cleaning opportunities, communicate with Operations, and track scheduled and completed jobs.",
   ];
   const gettingStarted = "You'll receive a separate invitation to register and activate your Contractor Portal account.";
-  const scheduling = "StudioScrubz cannot schedule or dispatch technicians for subcontracted work that has not been submitted and approved through the Contractor Portal. Please submit opportunities early to allow time for review, acceptance, and crew coordination.";
+  const scheduling = "For new assignments, open the Contractor Portal and choose Submit a Job. Enter the site, scope, requested schedule, and payout. If you already have a work order, attach the PDF. Please submit early so StudioScrubz can review the request and confirm crew coverage.";
   const guide = "Please review the attached StudioScrubz Contractor Portal Workflow & iPhone Installation Guide before submitting your first opportunity. It explains how to add the portal to your iPhone Home Screen.";
   const commitment = "Our goal is to make working with StudioScrubz simple, organized, and dependable. We value your partnership and are committed to clear communication, professional service, and reliable scheduling. If you need help getting started, please contact our Operations Team.";
   const closing = "Thank you for choosing to partner with StudioScrubz. We look forward to working with you!";
