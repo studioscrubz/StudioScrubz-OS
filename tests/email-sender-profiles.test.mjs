@@ -26,7 +26,7 @@ test("authoritative registry contains every approved sender profile", () => {
     vendor: ["StudioScrubz Vendors <vendors@studioscrubz.com>", "vendors@studioscrubz.com"],
     careers: ["StudioScrubz Careers <careers@studioscrubz.com>", "careers@studioscrubz.com"],
     marketing: ["StudioScrubz <donotreply@studioscrubz.com>", "info@studioscrubz.com"],
-    contractorInvitation: ["StudioScrubz Partner Network <info@studioscrubz.com>", "info@studioscrubz.com"],
+    contractorInvitation: ["StudioScrubz Partner Network <operations@studioscrubz.com>", "operations@studioscrubz.com"],
     systemNotification: ["StudioScrubz Notifications <notifications@studioscrubz.com>", "studioscrubz@gmail.com"],
     prospectOutreach: ["StudioScrubz <info@studioscrubz.com>", "info@studioscrubz.com"],
   };
