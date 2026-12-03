@@ -11,6 +11,7 @@ import {useCallback,useEffect,useRef,useState} from "react";
 import {useRouter} from "next/navigation";
 import {getSupabaseClient} from "@/lib/supabase/client";
 import {StudioScrubzLogo} from "@/components/branding/StudioScrubzLogo";
+import { ContractorUpcomingJobsCalendar } from "./ContractorUpcomingJobsCalendar";
 import {ContractorAvailabilityCalendar} from "@/components/contractors/ContractorAvailabilityCalendar";
 import {contractorDateAllowed,contractorStartAllowed,type ContractorDivision} from "@/lib/contractors/division";
 type Opportunity={id:string;opportunity_number:string;service_type:string;property_address:string;property_name:string|null;property_type:ContractorPropertyType;request_options:Partial<ContractorRequestOptions>|null;updated_at:string;submitted_by:string|null;internal_confirmed_at:string|null;square_feet:number|null;bedrooms:number|null;bathrooms:number|null;estimated_person_hours:number;cleaner_count:number;pricing_basis:string;special_instructions:string|null;access_arrangements:string|null;property_condition:string|null;scope_of_work:string;requested_date:string;requested_time:string|null;proposed_amount:number;agreed_amount:number|null;status:string;final_scope:string|null;linked_job_id:string|null;partner_confirmed_at:string|null};
@@ -206,12 +207,9 @@ export function ContractorPortal(){
      </details>}
     </PortalPanel>
    {data&&<PortalPanel title="Upcoming jobs">
-    {data.upcomingJobs?.length?data.upcomingJobs.map(job=><div key={job.id} className="border-b py-3 last:border-b-0">
-     <b>{job.property_name??job.service_name??job.job_number}</b>
-     <p className="text-sm">{job.job_number}{job.service_name&&` · ${job.service_name}`}</p>
-     <p className="text-sm">{new Intl.DateTimeFormat("en-US",{dateStyle:"medium",timeZone:"UTC"}).format(new Date(job.scheduled_date))} · {formatTime12Hour(job.start_time,"Time pending")}</p>
-     {job.location&&<p className="text-sm">{job.location}</p>}
-    </div>):<p className="text-sm text-neutral-600">No upcoming jobs scheduled.</p>}
+    <ContractorUpcomingJobsCalendar jobs={data.upcomingJobs??[]} onOpenJob={job=>{
+     if(job.sourceOpportunityId)openRequest(job.sourceOpportunityId);
+    }}/>
    </PortalPanel>}
    </>}
    {data&&tab==="jobs"&&<PortalPanel title="Upcoming jobs">
