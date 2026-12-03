@@ -1,3 +1,4 @@
+import { resolveEmailSenderProfile } from "@/lib/email/senderProfiles";
 import {contractorInvoiceAttachment} from "@/lib/email/contractorInvoiceAttachment";
 import "server-only";
 import { randomUUID } from "node:crypto";
@@ -64,7 +65,9 @@ export async function POST(request: Request) {
       return Response.json({ error: "You do not have permission to send invoices." }, { status: 403 });
     }
 
-    const sender = await resolvePersonalEmailSender(profile, admin);
+    const sender = communicationType === "Service Reminder"
+      ? resolveEmailSenderProfile("scheduling")
+      : await resolvePersonalEmailSender(profile, admin);
     const eventKey = `communications-email:${profile.id}:${requestId}`;
     const expected = { recipientEmail, subject, messageBody, communicationType, ...links, manifest };
     const { data: found, error: findError } = await admin.from("client_communications").select("*").eq("event_key", eventKey).maybeSingle();
