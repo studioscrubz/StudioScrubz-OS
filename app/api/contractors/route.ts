@@ -271,11 +271,21 @@ async function list(ctx:ContractorContext,includeInvoiceTotals:boolean,includeSc
   if(messagesError)throw messagesError;
   const messages=(privateMessages??[]).filter(m=>activeMembers.has(`${m.company_id}:${m.partner_user_id}`));
   const linkedIds=(opportunities.data??[]).map(x=>x.linked_job_id).filter((x):x is string=>Boolean(x));
-  const [jobs,invoices]=await Promise.all([
+  const invoiceFields="id,invoice_number,status,total,amount_paid,due_date,archived_at";
+  const [jobs,invoices,invoiceLines]=await Promise.all([
    linkedIds.length?db.from("jobs").select("id,status,scheduled_date,start_time,estimated_duration,completed_at,assigned_team,assigned_crew_id").in("id",linkedIds):Promise.resolve({data:[],error:null}),
-   linkedIds.length?db.from("invoices").select("id,job_id,invoice_number,status,total,amount_paid,due_date,archived_at").in("job_id",linkedIds):Promise.resolve({data:[],error:null}),
+   linkedIds.length?db.from("invoices").select(`job_id,${invoiceFields}`).in("job_id",linkedIds).is("archived_at",null).not("status","in","(Cancelled,Archived)"):Promise.resolve({data:[],error:null}),
+   linkedIds.length?db.from("invoice_job_lines")
+    .select(`job_id,invoice:invoices!invoice_job_lines_invoice_id_fkey!inner(${invoiceFields})`)
+    .in("job_id",linkedIds).is("invoice.archived_at",null).not("invoice.status","in","(Cancelled,Archived)"):Promise.resolve({data:[],error:null}),
   ]);
-  if(jobs.error||invoices.error)throw jobs.error??invoices.error;
+  if(jobs.error||invoices.error||invoiceLines.error)throw jobs.error??invoices.error??invoiceLines.error;
+  const invoicesByJob=new Map((invoices.data??[]).map(invoice=>[`${invoice.job_id}:${invoice.id}`,invoice]));
+  for(const {job_id,invoice} of invoiceLines.data??[]){
+   const linkedInvoice=Array.isArray(invoice)?invoice[0]:invoice;
+   if(linkedInvoice)invoicesByJob.set(`${job_id}:${linkedInvoice.id}`,{...linkedInvoice,job_id});
+  }
+  const jobInvoices=[...invoicesByJob.values()];
   const portalByClient=new Map((companies.data??[]).map(company=>[company.client_id,company]));
   const directory=(activeClients.data??[]).flatMap(client=>{
    const portal=portalByClient.get(client.id);
@@ -294,10 +304,10 @@ async function list(ctx:ContractorContext,includeInvoiceTotals:boolean,includeSc
    contractorInvoiceTotals(db,directoryClientIds),upcomingContractorJobs(db,directoryClientIds),
    completedContractorJobCounts(db,directoryClientIds),
   ]):[undefined,includeScheduledJobs?await upcomingContractorJobs(db,directoryClientIds,true):[],undefined];
-  return {role:ctx.role,companies:companies.data,directory,invoiceTotals,upcomingJobs,completedJobCounts,opportunities:effectiveOpportunityStatuses(opportunities.data??[],jobs.data??[],invoices.data??[]),offers:offers.data,messages,
+  return {role:ctx.role,companies:companies.data,directory,invoiceTotals,upcomingJobs,completedJobCounts,opportunities:effectiveOpportunityStatuses(opportunities.data??[],jobs.data??[],jobInvoices),offers:offers.data,messages,
    invitations:invitations.data,assessments:assessments.data,members:members.data,documents:documents.data,managers:managers.data,
    viewerId:ctx.userId,attempts:attempts.data,followups:followups.data,
-   jobs:jobs.data,invoices:invoices.data};
+   jobs:jobs.data,invoices:jobInvoices};
  }
  const companyId=ctx.companyId;
  const [company,opportunities,offers,documents]=await Promise.all([
