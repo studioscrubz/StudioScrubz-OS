@@ -35,6 +35,10 @@ type ContactAttempt={id:string;company_id:string;opportunity_id:string|null;meth
 type Followup={id:string;company_id:string;opportunity_id:string|null;assigned_manager_id:string;note:string;due_at:string;status:string;created_at:string};
 const pacificMonth=(date:Date)=>new Intl.DateTimeFormat("en-CA",{timeZone:"America/Los_Angeles",year:"numeric",month:"2-digit"}).format(date);
 const noScheduledJobs: ContractorScheduledJob[]=[];
+const openProjectionStatuses = new Set([
+ "New Opportunity", "Information Requested", "Negotiating", "Awaiting Approval",
+ "Accepted", "Crew Assignment", "Scheduled", "In Progress",
+]);
 
 type Data={role:string;viewerId:string;managers:Array<{id:string;display_name:string|null;email:string|null;role:string}>;companies:Company[];directory:DirectoryEntry[];completedJobCounts?:Record<string,number>;upcomingJobs?:ContractorScheduledJob[];invoiceTotals?:Record<string,{total:number;balanceDue:number}>;opportunities:Opportunity[];offers:Offer[];messages:Message[];assessments:Assessment[];invitations:Invite[];members:ContractorMember[];jobs:Job[];invoices:Invoice[];documents:Document[];attempts:ContactAttempt[];followups:Followup[]};
 export type ContractorView="dashboard"|"companies"|"opportunities"|"jobs"|"messages";
@@ -315,13 +319,14 @@ export function ContractorManagement({view}: {view:ContractorView}){
    </div>)}</div>
    <h2 className="text-lg font-extrabold">Contractor performance & receivables</h2>
    <div className="overflow-x-auto rounded-xl border bg-white"><table className="w-full min-w-[670px] text-left text-sm">
-   <thead className="bg-[#143d1a] text-white"><tr>{["Contractor","Opportunities","Accepted Jobs","Completed Jobs","Invoiced Revenue","Outstanding","Projected Gross Profit"].map(h=><th key={h} className="p-3">{h}</th>)}</tr></thead>
+   <thead className="bg-[#143d1a] text-white"><tr>{["Contractor","Opportunities","Accepted Jobs","Completed Jobs","Invoiced Revenue","Outstanding","Projected Profit on Open Jobs"].map(h=><th key={h} className="p-3">{h}</th>)}</tr></thead>
    <tbody>{dashboardCompanies.map(c=>{
     const opps=allOpportunities.filter(o=>o.company_id===c.id);
     const clientId=clientByCompany.get(c.id)??"";
     const totals=data?.invoiceTotals?.[clientId];
     const completed=data?.completedJobCounts?.[clientId]??0;
     const projectedGrossProfit=opps.reduce((total,op)=>{
+     if(!openProjectionStatuses.has(op.status))return total;
      const profit=data?.assessments.find(a=>a.opportunity_id===op.id)?.projection.grossProfit;
      return total+(typeof profit==="number"&&Number.isFinite(profit)?profit:0);
     },0);
