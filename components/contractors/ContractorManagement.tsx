@@ -28,7 +28,7 @@ type Message={id:string;company_id:string;partner_user_id:string;read_at:string|
 type Assessment={opportunity_id:string;updated_at:string;minimum_price:number|null;projected_margin:number|null;cost_complete:boolean;override_approved_by:string|null;override_reason:string|null;projection:Record<string,unknown>};
 type Invite={id:string;company_id:string;invited_email:string;status:string;delivery_status:string;expires_at:string;member_role:string};
 type ContractorMember={id:string;company_id:string;user_id:string;email:string;member_role:string;is_active:boolean;joined_at:string};
-type Job={id:string;status:string;scheduled_date:string|null;start_time:string|null;estimated_duration:number|null;assigned_crew_id:string|null};
+type Job={id:string;status:string;completed_at?:string|null;scheduled_date:string|null;start_time:string|null;estimated_duration:number|null;assigned_crew_id:string|null};
 type Invoice={id:string;job_id:string;invoice_number:string;status:string;total:number;amount_paid:number;due_date:string|null};
 type Document={id:string;company_id:string;opportunity_id:string|null;file_name:string;category:string};
 type ContactAttempt={id:string;company_id:string;opportunity_id:string|null;method:string;outcome:string;notes:string|null;attempted_at:string};
@@ -119,7 +119,7 @@ export function ContractorManagement({view}: {view:ContractorView}){
   openedReviewLink.current=reviewLink;
   setOpportunityId(current=>openLinkedReview&&requested?requested.id:visible.some(opportunity=>opportunity.id===current)?current:"");
  },[view]);
- useOperationalRealtime(view==="dashboard"?["jobs"]:[],refresh);
+ useOperationalRealtime(view==="dashboard"||view==="jobs"?["jobs","invoices","invoice_job_lines"]:[],refresh);
  useEffect(()=>{let alive=true;void refresh().catch(e=>{if(alive)setError(String(e.message));}).finally(()=>{if(alive)setLoading(false)});return()=>{alive=false};},[refresh]);
  const run=async(action:string,payload:Record<string,unknown>={})=>{
   setBusy(true);setError("");setNotice("");
@@ -137,7 +137,9 @@ export function ContractorManagement({view}: {view:ContractorView}){
    if(action==="createCompany"){
     if(result.welcomeEmailSent)setNotice("Company created and welcome email sent. You can send the portal invitation separately.");
     else setError("Company created, but the welcome email could not be sent.");
-   }else setNotice((["importRoseBooking","importBravaBooking","importContractorBooking","createContractorOpportunity"].includes(action))?"Booking added to Job Opportunities.":`${action} completed.`);
+   }else if(action==="approveQuality")setNotice("Completed work approved.");
+   else if(action==="invoiceJob")setNotice(result.invoice?.skipped?"This job is billed through its service agreement.":"Job invoice saved.");
+   else setNotice((["importRoseBooking","importBravaBooking","importContractorBooking","createContractorOpportunity"].includes(action))?"Booking added to Job Opportunities.":`${action} completed.`);
    await refresh();
    return result;
   }catch(e){setError(e instanceof Error?e.message:"Request failed");return null;}
@@ -235,15 +237,53 @@ export function ContractorManagement({view}: {view:ContractorView}){
  const assessment=data?.assessments.find(x=>x.opportunity_id===selected?.id);
  const job=data?.jobs.find(x=>x.id===selected?.linked_job_id);
  const selectedInvoices=data?.invoices.filter(x=>x.job_id===selected?.linked_job_id)??[];
+ const jobsById=new Map(data?.jobs.map(job=>[job.id,job]));
+ const billedJobs=new Set(data?.invoices.map(invoice=>invoice.job_id));
+ const pendingQuality=allOpportunities.filter(opportunity=>{
+  const job=jobsById.get(opportunity.linked_job_id??"");
+  return opportunity.status==="Pending Quality Review"&&Boolean(job?.completed_at);
+ });
+ const needsInvoice=allOpportunities.filter(opportunity=>
+  opportunity.status==="Completed"&&opportunity.quality_approved_at&&opportunity.linked_job_id&&!billedJobs.has(opportunity.linked_job_id)
+ );
+ const pendingRequests=allOpportunities.filter(opportunity=>
+  !opportunity.linked_job_id&&["New Opportunity","Awaiting Approval"].includes(opportunity.status)
+ );
+ const actionGroups=[
+  ...(view==="dashboard"?[{title:"Job requests to review",rows:pendingRequests,path:"opportunities",action:"Review Request"}]:[]),
+  {title:"Ready for Quality Review",rows:pendingQuality,path:"jobs",action:"Review Completed Work"},
+  {title:"Ready for Invoicing",rows:needsInvoice,path:"jobs",action:"Review Invoicing"},
+ ];
+ const actionQueue=<Panel title={view==="dashboard"?"Needs Your Action":"Completed Work & Invoicing"}>
+  {!actionGroups.some(group=>group.rows.length>0)&&<p className="text-sm text-[var(--muted)]">No actions waiting.</p>}
+  {actionGroups.filter(group=>group.rows.length>0).map(group=><section key={group.title} className="border-b border-[var(--border)] pb-2 last:border-0">
+   <h3 className="px-2 pt-2 text-sm font-bold text-[var(--brand-green)]">{group.title} ({group.rows.length})</h3>
+   <ul className="divide-y divide-[var(--border)]">{group.rows.map(opportunity=>(
+    <li key={opportunity.id} className="flex flex-wrap items-center justify-between gap-2 p-2">
+     <div className="min-w-0 flex-1 text-sm">
+      <p className="break-words font-bold">{opportunity.property_name??opportunity.property_address}</p>
+      <p className="break-words text-xs text-[var(--muted)]">{companies.find(company=>company.id===opportunity.company_id)?.name??"Contractor"} · {opportunity.service_type} · {opportunity.opportunity_number}</p>
+     </div>
+     <div className="flex flex-wrap items-center gap-2">
+      {view==="jobs"&&group.title==="Ready for Quality Review"&&opportunity.linked_job_id?<>
+       <Link className={secondary} href={`/jobs?jobId=${opportunity.linked_job_id}`}>Open Job</Link>
+       <button type="button" className={button} disabled={busy} onClick={()=>void run("approveQuality",{opportunityId:opportunity.id})}>Approve Completed Work</button>
+      </>:view==="jobs"?
+       <button type="button" className={secondary} onClick={()=>setOpportunityId(opportunity.id)}>{group.action}</button>:
+       <Link className={secondary} href={`/contractors/${group.path}?opportunityId=${opportunity.id}`}>{group.action}</Link>}
+     </div>
+    </li>
+   ))}</ul>
+  </section>)}
+ </Panel>;
  const count=(values:string[])=>allOpportunities.filter(x=>values.includes(x.status)).length;
  const cards=[
   ["New opportunities",count(["New Opportunity","Information Requested"])],
   ["Negotiating / awaiting reply",count(["Negotiating","Awaiting Approval"])],
   ["Awaiting crew",count(["Accepted","Crew Assignment"])],
   ["Upcoming contractor jobs",data?.upcomingJobs?.length??0],
-  ["Pending quality review",count(["Pending Quality Review"])],
-  ["Completed / awaiting invoicing",allOpportunities.filter(x=>x.linked_job_id&&data?.jobs.find(j=>j.id===x.linked_job_id)?.status==="Completed"
-    &&!data.invoices.some(inv=>inv.job_id===x.linked_job_id)).length],
+  ["Pending quality review",pendingQuality.length],
+  ["Ready for invoicing",needsInvoice.length],
   ["Outstanding receivables",currency(Object.values(data?.invoiceTotals??{}).reduce((sum,invoice)=>sum+invoice.balanceDue,0))],
   ["Pending follow-ups",data?.followups.filter(x=>x.status==="Pending").length??0],
   ["Overdue follow-ups",data?.followups.filter(x=>x.status==="Pending"&&Date.parse(x.due_at)<Date.now()).length??0],
@@ -266,7 +306,7 @@ export function ContractorManagement({view}: {view:ContractorView}){
   <div className="flex flex-wrap gap-2">{(Object.keys(titles) as ContractorView[]).map((v)=><Link key={v}
    href={v==="dashboard"?"/contractors":`/contractors/${v}`}
    className={view===v?button:secondary}>{titles[v]}</Link>)}</div>
-  {view==="dashboard"&&<><div className="grid grid-cols-2 gap-1 rounded-xl border bg-[var(--surface)] p-1 sm:grid-cols-4">{cards.map(([label,value])=><div key={String(label)} className="min-w-0 px-2 py-1 text-center"><p className="text-lg font-extrabold text-[var(--brand-green)] break-words">{value}</p><p className="text-[11px] leading-tight text-[var(--muted)]">{label}</p></div>)}</div>
+  {view==="dashboard"&&<>{actionQueue}<div className="grid grid-cols-2 gap-1 rounded-xl border bg-[var(--surface)] p-1 sm:grid-cols-4">{cards.map(([label,value])=><div key={String(label)} className="min-w-0 px-2 py-1 text-center"><p className="text-lg font-extrabold text-[var(--brand-green)] break-words">{value}</p><p className="text-[11px] leading-tight text-[var(--muted)]">{label}</p></div>)}</div>
   <h2 className="text-lg font-extrabold">Upcoming and overdue contractor follow-ups</h2>
    <div className="rounded-xl border bg-white p-4">{data?.followups.filter(f=>f.status==="Pending").slice(0,15).map(f=><div key={f.id} className="flex flex-wrap items-center justify-between gap-2 border-b py-2 text-sm">
     <span><b>{companies.find(c=>c.id===f.company_id)?.name}</b> · {f.note}
@@ -410,6 +450,7 @@ export function ContractorManagement({view}: {view:ContractorView}){
     <p className="text-xs text-neutral-500">Operations Managers may activate pending contractors. Suspension, archiving, and access revocation require Master Admin authorization.</p></div></Panel>}
   </section>}
   {(view==="opportunities"||view==="jobs")&&<>
+   {view==="jobs"&&actionQueue}
    {view==="jobs"&&<ContractorCalendar scheduledJobIds={calendarJobIds} scheduledClientIds={calendarClientIds} initialDate={scheduledJobs[0]?.scheduled_date}/>}
    {view==="opportunities"&&canManagePortalAccess&&<>
     <button type="button" className={button} onClick={()=>{setError("");submissionDialog.current?.showModal();}}>Submit Job Details</button>
@@ -630,7 +671,7 @@ export function ContractorManagement({view}: {view:ContractorView}){
         startTime={job.start_time} duration={job.estimated_duration} onAssigned={refresh}/>}
      {job?.status==="Completed"&&<div className="flex flex-wrap gap-2">
        {!selected.quality_approved_at&&<button type="button" className={secondary} disabled={busy} onClick={()=>void run("approveQuality",{opportunityId:selected.id})}>Approve completed work</button>}
-       {selected.quality_approved_at&&<button type="button" className={secondary} disabled={busy} onClick={()=>void run("invoiceJob",{opportunityId:selected.id})}>Create / reconcile existing Job invoice</button>}
+       {selected.quality_approved_at&&!selectedInvoices.length&&<button type="button" className={secondary} disabled={busy} onClick={()=>void run("invoiceJob",{opportunityId:selected.id})}>Create / reconcile existing Job invoice</button>}
      </div>}
      {selectedInvoices.map(x=><div key={x.id} className="flex flex-wrap items-center gap-3">
        <p><b>Invoice:</b> {x.invoice_number}, {x.status}, {currency(x.total)} total / {currency(x.amount_paid)} paid</p>
