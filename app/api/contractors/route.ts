@@ -160,17 +160,23 @@ async function contractorInvoiceHistory(db:ContractorContext["admin"],companyId:
   if(error)throw error;
   const rows=data??[];
   const jobIds=[...new Set(rows.flatMap(row=>[row.job_id,...(row.job_lines??[]).map(line=>line.job_id)].filter((id):id is string=>Boolean(id))))];
-  const blockedJobs=new Set<string>();
+  const otherCompanyJobs=new Set<string>();
+  const jobsAwaitingQualityReview=new Set<string>();
   for(let start=0;start<jobIds.length;start+=100){
    const {data:reviews,error:reviewError}=await db.from("contractor_opportunities")
     .select("linked_job_id,company_id,quality_approved_at").in("linked_job_id",jobIds.slice(start,start+100));
    if(reviewError)throw reviewError;
    for(const review of reviews??[]){
-    if(review.linked_job_id&&(review.company_id!==companyId||!review.quality_approved_at))blockedJobs.add(review.linked_job_id);
+    if(!review.linked_job_id)continue;
+    if(review.company_id!==companyId)otherCompanyJobs.add(review.linked_job_id);
+    else if(!review.quality_approved_at)jobsAwaitingQualityReview.add(review.linked_job_id);
    }
   }
   for(const {job_id,job_lines,...invoice} of rows){
-   if((job_id&&blockedJobs.has(job_id))||job_lines?.some(line=>blockedJobs.has(line.job_id)))continue;
+   const linkedJobs=[job_id,...(job_lines??[]).map(line=>line.job_id)];
+   if(linkedJobs.some(id=>id&&otherCompanyJobs.has(id)))continue;
+   // A settled billing record can be visible before its jobs' photos are approved.
+   if(invoice.status!=="Paid"&&linkedJobs.some(id=>id&&jobsAwaitingQualityReview.has(id)))continue;
    history.push(invoice);
   }
   if(rows.length<pageSize)return history;
