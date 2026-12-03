@@ -12,6 +12,7 @@ export function sendPartnerApplicationWelcome(application: {
     `Hello ${application.contact_name},`,
     "Thank you for applying to join the StudioScrubz Partner Network. We appreciate your interest and look forward to learning how we can support your team.",
     "As part of our review, could you reply with the cities, counties, or ZIP codes where you currently need cleaning coverage? Please include any areas where you expect your needs to grow.",
+    "If your company uses its own service agreement for subcontracted cleaning, please attach a copy when you reply. Once your partnership is approved, we’ll return the signed agreement along with our certificate of insurance.",
     "StudioScrubz maintains a team of well-trained Scrub Technicians who deliver consistent, professional cleaning with efficient turnaround. If we don’t yet have a crew in one of your service areas, we can recruit and train locally and coordinate scheduling around your needs.",
     "We look forward to hearing more about your operation and exploring how we can work together.",
   ];
