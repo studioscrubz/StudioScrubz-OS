@@ -289,6 +289,7 @@ export function SchedulePage({ scheduledJobIds, scheduledClientIds, initialDate 
           j.job_number,
           j.client_name,
           j.property_name,
+          scheduleJobCity(j),
           j.service_name,
           j.assigned_employee_name,
           j.assigned_crew_name,
@@ -555,7 +556,7 @@ export function SchedulePage({ scheduledJobIds, scheduledClientIds, initialDate 
                       <button type="button" onClick={() => { setSelectedDate(date); setView("Day"); }} className={`mb-2 rounded-full px-2 py-1 text-sm font-bold hover:bg-[#edf4ec] ${date === today() ? "bg-[#143d1a] text-white hover:text-[#143d1a]" : inMonth ? "text-[#143d1a]" : "text-neutral-400"}`} aria-label={`View ${pretty(date)}`}>{Number(date.slice(8))}</button>
                       <div className="space-y-1">
                         {dayEvents.slice(0, 3).map((event) => (
-                          <button key={`${event.kind}-${event.id}`} type="button" onClick={() => { if (event.kind === "Job") setDetail(event.job); else if (event.kind === "Internal Event") setInternalDetail(event.internalEvent); else { setSelectedDate(date); setView("Day"); } }} className="block w-full truncate rounded bg-[#edf4ec] px-2 py-1 text-left text-[11px] text-[#143d1a]" title={event.kind === "Job" ? (event.job.client_name ?? "Job") : event.kind === "Internal Event" ? event.internalEvent.title : event.kind === "Recurring Service" ? (event.occurrence.agreement.client?.company_name || event.occurrence.agreement.service_name) : walkthroughClient(event.walkthrough)}>{event.time ? `${formatTime(event.time)} ` : ""}{event.kind === "Job" ? `${event.job.client_name || "Job"} · ${jobBedBathCompact(event.job.property)}` : event.kind === "Internal Event" ? event.internalEvent.title : event.kind === "Recurring Service" ? (event.occurrence.agreement.client?.company_name || event.occurrence.agreement.service_name) : walkthroughClient(event.walkthrough)}</button>
+                          <button key={`${event.kind}-${event.id}`} type="button" onClick={() => { if (event.kind === "Job") setDetail(event.job); else if (event.kind === "Internal Event") setInternalDetail(event.internalEvent); else { setSelectedDate(date); setView("Day"); } }} className="block w-full truncate rounded bg-[#edf4ec] px-2 py-1 text-left text-[11px] text-[#143d1a]" title={event.kind === "Job" ? [event.job.client_name || "Job", scheduleJobCity(event.job)].filter(Boolean).join(" · ") : event.kind === "Internal Event" ? event.internalEvent.title : event.kind === "Recurring Service" ? (event.occurrence.agreement.client?.company_name || event.occurrence.agreement.service_name) : walkthroughClient(event.walkthrough)}>{event.time ? `${formatTime(event.time)} ` : ""}{event.kind === "Job" ? [scheduleJobCity(event.job), event.job.client_name || "Job", jobBedBathCompact(event.job.property)].filter(Boolean).join(" · ") : event.kind === "Internal Event" ? event.internalEvent.title : event.kind === "Recurring Service" ? (event.occurrence.agreement.client?.company_name || event.occurrence.agreement.service_name) : walkthroughClient(event.walkthrough)}</button>
                         ))}
                         {dayEvents.length > 3 && <button type="button" onClick={() => { setSelectedDate(date); setView("Day"); }} className="text-xs font-semibold text-[#143d1a]">+${dayEvents.length - 3} more</button>}
                       </div>
@@ -828,8 +829,13 @@ function WalkthroughCard({
     </Link>
   );
 }
+function scheduleJobCity(job: JobWithRelations) {
+  return job.property?.city?.trim() || job.service_city?.trim() || "";
+}
+
 function JobCard({ job, open }: { job: JobWithRelations; open: () => void }) {
   const { profile } = useAuth();
+  const city = scheduleJobCity(job);
   return (
     <button
       onClick={open}
@@ -842,6 +848,7 @@ function JobCard({ job, open }: { job: JobWithRelations; open: () => void }) {
         </span>
       </div>
       <p className="mt-1 text-sm font-extrabold leading-tight text-[#143d1a]">{job.client_name || "Unnamed client"}</p>
+      {city && <p className="text-xs font-semibold text-neutral-700">{city}</p>}
       <p className="text-[10px] font-medium text-neutral-500">{job.job_number}</p>
       <p className="truncate text-[11px] text-neutral-500">
         {job.property_name}
@@ -870,7 +877,7 @@ function Unscheduled({
           <article key={j.id} className="rounded-xl bg-neutral-50 p-4">
             <p className="font-extrabold text-[#143d1a]">{j.client_name || "Unnamed client"}</p>
             <p className="text-[10px] text-neutral-500">{j.job_number}</p>
-            <p className="text-sm">{j.service_name}</p>
+            <p className="text-sm">{[j.service_name, scheduleJobCity(j)].filter(Boolean).join(" · ")}</p>
             <button className={`${primary} mt-3`} onClick={() => schedule(j)}>
               Schedule Job
             </button>
@@ -1232,6 +1239,7 @@ function QuickDetail({
           rows={[
             ["Client", job.client_name || "-"],
             ["Property", job.property_name || "-"],
+            ["City", scheduleJobCity(job) || "-"],
             ["Bedrooms", job.property?.bedrooms == null ? "Not recorded" : String(job.property.bedrooms)],
             ["Bathrooms", job.property?.bathrooms == null ? "Not recorded" : String(job.property.bathrooms)],
             ["Service", job.service_name || "-"],
