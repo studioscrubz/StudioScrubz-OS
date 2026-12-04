@@ -119,6 +119,7 @@ type JobRelations = {
   client: Client | null;
   property: Property | null;
   service_address?: string;
+  service_city?: string;
   service_occurrence?: { agreement: { billing_type: AgreementBillingType; agreement_number: string } } | null;
 };
 type RestrictedOperationalJob = Omit<Job, "price" | "deposit" | "balance" | "labor_hours" | "recommended_crew_size" | "photos"> & {
