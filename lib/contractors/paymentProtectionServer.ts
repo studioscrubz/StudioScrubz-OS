@@ -1,4 +1,5 @@
 import "server-only";
+import {bookingClientKind} from "./bravaPayout";
 import {ContractorAccessError,type ContractorContext} from "./server";
 export async function paymentProtection(ctx:ContractorContext,companyId:string){
  const db=ctx.admin;
@@ -12,10 +13,16 @@ export async function paymentProtection(ctx:ContractorContext,companyId:string){
  if(invoices.error)throw invoices.error;
  const overdue=invoices.data??[];
  const exception=Boolean(control.data?.exception_until&&new Date(control.data.exception_until)>new Date());
- const blocked=Boolean(control.data?.manual_hold)||(!exception&&(!agreement.data?.partner_signed_at||overdue.length>0));
- return {company:company.data,agreement:agreement.data,control:control.data,overdue,blocked,exception};
+ const agreementRequired=bookingClientKind(company.data.name)!=="brava";
+ const missingSignature=agreementRequired&&!agreement.data?.partner_signed_at;
+ const blocked=Boolean(control.data?.manual_hold)||(!exception&&(missingSignature||overdue.length>0));
+ return {company:company.data,agreement:agreement.data,control:control.data,overdue,blocked,exception,agreementRequired};
 }
 export async function requirePaymentProtection(ctx:ContractorContext,companyId:string){
  const state=await paymentProtection(ctx,companyId);
- if(state.blocked)throw new ContractorAccessError("New assignments are on hold: signed payment agreement or overdue balance resolution required. Contact StudioScrubz management.",409);
+ if(!state.blocked)return;
+ const reason=state.control?.manual_hold?"a manual credit hold is active"
+  :state.overdue.length?"past-due invoices must be resolved"
+  :"a signed payment agreement is required";
+ throw new ContractorAccessError(`New assignments are on hold because ${reason}. Contact StudioScrubz management.`,409);
 }
