@@ -92,11 +92,12 @@ export async function getCalendarJobs(): Promise<JobWithRelations[]> {
   ]);
   if (historyResult.error) throw new Error(safeDatabaseMessage(historyResult.error, "Calendar history could not be loaded."));
   const byId = new Map(current.map((job) => [job.id, job]));
+  const historicalJobs: JobWithRelations[] = [];
   for (const row of historyResult.data ?? []) {
     const job = operationalJob(row as Parameters<typeof operationalJob>[0]);
-    if (!byId.has(job.id)) byId.set(job.id, job);
+    if (!byId.has(job.id)) historicalJobs.push(job);
   }
-  return [...byId.values()];
+  return [...current, ...await attachJobServiceAddresses(historicalJobs)];
 }
 export async function getScheduleJobs(): Promise<JobWithRelations[]> {
   const profile = await getCurrentProfile();
@@ -678,9 +679,13 @@ async function attachJobServiceAddresses(jobs: JobWithRelations[]): Promise<JobW
     console.warn("Job service addresses could not be loaded.", error.code);
     return jobs;
   }
-  const addresses = new Map(data.map(property => [property.id, formatJobServiceAddress(property)]));
-  return jobs.map(job => ({
-    ...job,
-    service_address: job.property_id ? addresses.get(job.property_id) : undefined,
-  }));
+  const properties = new Map(data.map(property => [property.id, property]));
+  return jobs.map(job => {
+    const property = job.property_id ? properties.get(job.property_id) : undefined;
+    return property ? {
+      ...job,
+      service_address: formatJobServiceAddress(property),
+      service_city: property.city ?? undefined,
+    } : job;
+  });
 }
