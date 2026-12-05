@@ -210,11 +210,11 @@ export async function invoicePdfBytes(invoice:InvoiceWithRelations,serverLogo?:U
  field("Amount Paid",money(invoice.amount_paid));
  line("BALANCE DUE   "+money(invoice.balance_due),true,12,GREEN);
  if(invoice.customer_notes?.trim()){
-  heading("Invoice Notes");for(const value of wrap(invoice.customer_notes,90))line(value,false,9);
+  heading("Invoice Notes");for(const value of wrap(invoice.customer_notes,88))line(value,false,9);
  }
  if(invoice.terms?.trim()){
   heading("Payment Terms");
-  for(const value of wrap(invoice.terms,90)){
+  for(const value of wrap(invoice.terms,88)){
    if(value)line(value,false,9);
    else gap(7);
   }
