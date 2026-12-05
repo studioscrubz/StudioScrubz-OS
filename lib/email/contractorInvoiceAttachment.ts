@@ -23,7 +23,7 @@ export async function contractorInvoiceAttachment(admin:ReturnType<typeof create
  const recipient=isLjContractor(company?.name??invoice.client_name??"",company?.contact_email??invoice.customer_email)?ljAccountingEmail:(company?.billing_email||company?.contact_email||invoice.customer_email||client.email);
  if(!recipient||!/^\S+@\S+\.\S+$/.test(recipient))throw new Error("Contractor billing email is unavailable.");
  let logo:Uint8Array|undefined;
- try{logo=await sharp(await readFile(path.join(process.cwd(),"public/branding/studioscrubz-logo.png"))).resize(220,220,{fit:"contain",background:"#143d1a"}).flatten({background:"#143d1a"}).jpeg({quality:88}).toBuffer();}catch{ /* retain branded header if asset is unavailable */ }
+ try{logo=await sharp(await readFile(path.join(process.cwd(),"public/branding/document-banner.jpg"))).resize(750,146,{fit:"fill"}).toColourspace("srgb").jpeg({quality:88}).toBuffer();}catch{ /* retain branded header if asset is unavailable */ }
  const job=invoice.job?{...invoice.job,service_address:formatJobServiceAddress(invoice.job.property)}:null;
  const bytes=await invoicePdfBytes({...invoice,job} as unknown as InvoiceWithRelations,logo);
  return {recipient:recipient.trim().toLowerCase(),invoice,attachment:{filename:invoice.invoice_number.replace(/[^A-Za-z0-9._-]/g,"_")+".pdf",content:Buffer.from(bytes).toString("base64"),contentType:"application/pdf"}};
