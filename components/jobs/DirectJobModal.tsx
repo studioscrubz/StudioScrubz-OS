@@ -7,6 +7,9 @@ import type {
 } from "@/types/job";
 
 import Link from "next/link";
+import { LjWorkOrderFields } from "@/components/jobs/LjWorkOrderFields";
+import { isLjContractor } from "@/lib/email/ljDeliveryPolicy";
+import type { LjWorkOrder } from "@/lib/jobs/ljWorkOrder";
 import { useEffect, useMemo, useState } from "react";
 import { CatalogAddonPicker } from "@/components/serviceCatalog/CatalogAddonPicker";
 import { useOperationalRealtime } from "@/components/realtime/OperationalRealtimeProvider";
@@ -73,6 +76,9 @@ export function DirectJobModal({
 
   const [access, setAccess] = useState("");
   const [notes, setNotes] = useState("");
+  const [reviewedOrder, setReviewedOrder] = useState<LjWorkOrder | null>(null);
+  const client = clients.find((row) => row.id === clientId);
+  const requiresWorkOrder = Boolean(client && isLjContractor(clientName(client), client.email));
   const [otherCleaningScope, setOtherCleaningScope] = useState("");
 
   const [overrideEnabled, setOverrideEnabled] = useState(false);
@@ -250,6 +256,7 @@ export function DirectJobModal({
 
   function selectClient(value: string) {
     setClientId(value);
+    setReviewedOrder(null);
 
     const matches = properties.filter((row) => row.client_id === value);
 
@@ -263,6 +270,7 @@ export function DirectJobModal({
 
   function selectProperty(value: string) {
     setPropertyId(value);
+    setReviewedOrder(null);
     setServiceId("");
     setAddonNames([]);
     setAddonSelections([]);
@@ -290,6 +298,10 @@ export function DirectJobModal({
       return setError(
         "The selected Property does not belong to the selected Client.",
       );
+    }
+
+    if (requiresWorkOrder && !reviewedOrder) {
+      return setError("Attach and review the LJ work order before creating the job.");
     }
 
     if (isOtherCleaning && !otherCleaningScope.trim()) {
@@ -359,7 +371,10 @@ export function DirectJobModal({
         worker_target,
         labor_hours: Math.max(0, laborHours),
         access_instructions: access.trim() || null,
-        internal_notes: notes.trim() || null,
+        internal_notes: [
+          requiresWorkOrder && reviewedOrder && `LJ work order number: ${reviewedOrder.number}\n\n${reviewedOrder.notes}`,
+          notes.trim(),
+        ].filter(Boolean).join("\n\n") || null,
         custom_scope_description: isOtherCleaning ? otherCleaningScope.trim() : null,
         price_override: overrideEnabled ? overrideAmount : null,
       });
@@ -764,6 +779,11 @@ export function DirectJobModal({
                 </Section>
               )}
 
+              {requiresWorkOrder && propertyId && <LjWorkOrderFields
+                key={`${clientId}:${propertyId}`}
+                onReview={setReviewedOrder}
+              />}
+
               <Section title="Instructions and Notes">
                 <div className="grid gap-4 sm:grid-cols-2">
                   <Field label="Access / Client Service Instructions">
@@ -815,7 +835,7 @@ export function DirectJobModal({
 
             <button
               type="button"
-              disabled={loading || saving}
+              disabled={loading || saving || (requiresWorkOrder && !reviewedOrder)}
               onClick={() => void submit()}
               className={primary}
             >
