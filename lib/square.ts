@@ -2,7 +2,7 @@ import "server-only";
 import { createHmac, timingSafeEqual } from "node:crypto";
 
 type SquareMoney = { amount?: number; currency?: string };
-export type SquarePayment = { id?: string; order_id?: string; status?: string; amount_money?: SquareMoney; tip_money?: SquareMoney; total_money?: SquareMoney; created_at?: string; updated_at?: string };
+export type SquarePayment = { id?: string; order_id?: string; status?: string; amount_money?: SquareMoney; tip_money?: SquareMoney; total_money?: SquareMoney; created_at?: string; updated_at?: string; location_id?: string; source_type?: string; note?: string };
 export type SquarePaymentAmounts = { serviceCents:number; tipCents:number; grossCents:number; currency:"USD" };
 
 export function getSquarePaymentAmounts(payment:SquarePayment):SquarePaymentAmounts {
@@ -59,4 +59,22 @@ export function verifySquareWebhookSignature(rawBody: string, signature: string 
   const expectedBytes = Buffer.from(expected);
   const actualBytes = Buffer.from(signature);
   return expectedBytes.length === actualBytes.length && timingSafeEqual(expectedBytes, actualBytes);
+}
+
+export function configuredSquarePointOfSale() {
+  const applicationId = process.env.SQUARE_POS_APPLICATION_ID;
+  if (!applicationId || process.env.SQUARE_ENVIRONMENT !== "production") return null;
+  return { applicationId, locationId: config().locationId };
+}
+
+export async function getSquareOrderCardTender(orderId: string, locationId: string) {
+  const body = await squareRequest(`/v2/orders/${encodeURIComponent(orderId)}`, { method: "GET" }) as {
+    order?: { id?: string; location_id?: string; line_items?: Array<{ note?: string }>; tenders?: Array<{ payment_id?: string; type?: string }> };
+  };
+  const order = body.order;
+  const tender = order?.tenders?.[0];
+  if (order?.id !== orderId || order.location_id !== locationId || order.tenders?.length !== 1 || tender?.type !== "CARD" || !tender.payment_id) {
+    return null;
+  }
+  return { paymentId: tender.payment_id, itemNotes: (order.line_items ?? []).map(item => item.note) };
 }
