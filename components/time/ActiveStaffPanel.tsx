@@ -16,7 +16,7 @@ export function ActiveStaffPanel({ staff, showPresence }: { staff: ScrubTechRost
         <span aria-hidden="true" className={`size-2.5 shrink-0 rounded-full ${!showPresence ? "bg-[#143d1a]" : onJob ? "bg-amber-500" : available ? "bg-emerald-500" : "bg-neutral-400"}`}/>
         <p className="min-w-0 flex-1 truncate text-sm font-bold text-[#143d1a]">{row.employee_name}</p>
         {showPresence && <p className={`text-xs font-bold ${onJob ? "text-amber-700" : available ? "text-emerald-700" : "text-neutral-500"}`}>{row.availability}</p>}
-        {showPresence && onJob && row.joined_at && <p className="w-full pl-[22px] text-xs text-neutral-500">Job {row.job_number} · joined {displayTime(row.joined_at)} · {compactElapsed(now - Date.parse(row.joined_at))}</p>}
+        {showPresence && onJob && row.joined_at && <p className="w-full pl-[22px] text-xs text-neutral-500">{row.job_number} · joined {displayTime(row.joined_at)} · {compactElapsed(now - Date.parse(row.joined_at))}</p>}
       </div>;
     })}</div>
   </section>;

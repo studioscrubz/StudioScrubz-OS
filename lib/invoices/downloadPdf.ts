@@ -181,7 +181,7 @@ export async function invoicePdfBytes(invoice:InvoiceWithRelations,serverLogo?:U
  heading("Invoice Details");
  field("Status",invoice.status);
  field("Service",invoice.service_name);
- if(invoice.job?.job_number)field("Job",invoice.job.job_number);
+ if(invoice.job?.job_number)line(invoice.job.job_number,true,10);
  if(invoice.job?.scheduled_date)field("Service Date",invoice.job.scheduled_date);
  if(invoice.job?.service_address)field("Service Address",invoice.job.service_address);
  gap(7);
