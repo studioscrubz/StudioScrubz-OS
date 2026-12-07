@@ -1202,14 +1202,14 @@ async function contractorAppointmentDetails(
   ?`${new Intl.DateTimeFormat("en-US",{hour:"numeric",minute:"2-digit",timeZone:"UTC"}).format(timeValue)} Pacific time`:null;
  const fields=[
   ["Opportunity",opp.opportunity_number],
-  ["Job",job?.job_number],
+  ["",job?.job_number],
   ["Customer / property",job?.property_name||opp.property_name],
   ["Service",job?.service_name||opp.service_type],
   [job?"Appointment date":"Requested date",dateText],
   [job?"Appointment time":"Requested time",timeText],
   ["Service address",address||opp.property_address],
  ];
- return fields.flatMap(([label,value])=>value?[`${label}: ${value}`]:[]);
+ return fields.flatMap(([label,value])=>value?[label?`${label}: ${value}`:value]:[]);
 }
 
 async function notify(ctx:ContractorContext,subject:string,message:string|((companyName:string)=>string),companyId:string,opportunityId:string|undefined,to:"internal"|"contractor",eventKey:string=crypto.randomUUID()){

@@ -42,7 +42,7 @@ function ServiceRecordModal({ job, close }: { job: JobWithRelations; close: () =
           <p className="mt-1 text-green-800">This service is billed under the associated Service Agreement and does not represent a separate charge.</p>
         </section>
         <div className="mt-6 grid gap-6 sm:grid-cols-2">
-          <Details title="Record" rows={[["Service Record / Job Number",job.job_number],["Agreement Number",agreement.agreement_number],["Contract Billing Type",agreement.billing_type],["Status",job.status]]}/>
+          <Details title="Record" rows={[["",job.job_number],["Agreement Number",agreement.agreement_number],["Contract Billing Type",agreement.billing_type],["Status",job.status]]}/>
           <Details title="Client & Site" rows={[["Client / Company",job.client_name||"—"],["Property / Site",job.property_name||"—"],["Service",job.service_name||"—"]]}/>
           <Details title="Service Visit" rows={[["Service Date",formatDate(job.scheduled_date)],["Service Time",formatTime(job.start_time)],["Completion Date",formatDateTime(job.completed_at)]]}/>
           <Details title="Assigned Worker" rows={[["Worker",job.assigned_employee_name||job.assigned_crew_name||"—"],["Crew Lead",job.assigned_crew_id?job.crew_lead_name||"—":"—"],["Team",job.assigned_crew_id?job.assigned_team.join(", ")||"—":"—"]]}/>
@@ -60,7 +60,7 @@ function ServiceRecordModal({ job, close }: { job: JobWithRelations; close: () =
   </div>;
 }
 
-function Details({ title, rows }: { title: string; rows: string[][] }) { return <section><h2 className="font-extrabold text-[#143d1a]">{title}</h2><div className="mt-2">{rows.map(([label,value]) => <div key={label} className="flex justify-between gap-4 border-b py-2"><span className="text-neutral-500">{label}</span><b className="text-right">{value}</b></div>)}</div></section>; }
+function Details({ title, rows }: { title: string; rows: string[][] }) { return <section><h2 className="font-extrabold text-[#143d1a]">{title}</h2><div className="mt-2">{rows.map(([label,value]) => <div key={label} className="flex justify-between gap-4 border-b py-2">{label&&<span className="text-neutral-500">{label}</span>}<b className="text-right">{value}</b></div>)}</div></section>; }
 function RecordList({ title, rows }: { title: string; rows: string[] }) { return <section className="mt-6"><h2 className="font-extrabold text-[#143d1a]">{title}</h2>{rows.length?<ul className="mt-2 list-disc space-y-1 pl-5">{rows.map((row,index)=><li key={`${index}-${row}`}>{row}</li>)}</ul>:<p className="mt-2 text-neutral-500">None recorded.</p>}</section>; }
 function formatDate(value:string|null){return value?new Date(`${value}T12:00:00`).toLocaleDateString():"—"}
 function formatTime(value:string|null){if(!value)return"—";const[hours,minutes]=value.slice(0,5).split(":").map(Number);return new Date(2000,0,1,hours,minutes).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"})}
