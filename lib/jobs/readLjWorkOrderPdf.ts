@@ -7,7 +7,7 @@ export async function readLjWorkOrderPdf(file: File) {
 
   const { getDocument, GlobalWorkerOptions } = await import("pdfjs-dist");
   GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/build/pdf.worker.min.mjs", import.meta.url).toString();
-  const task = getDocument({ data, isEvalSupported: false, enableXfa: false });
+  const task = getDocument({ data, enableXfa: false });
   try {
     const pdf = await task.promise;
     if (pdf.numPages > 50) throw new Error("Choose a PDF with 50 pages or fewer.");
