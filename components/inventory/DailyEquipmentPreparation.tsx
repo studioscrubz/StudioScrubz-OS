@@ -61,13 +61,33 @@ export function DailyEquipmentPreparation() {
       <p className="text-sm text-[var(--muted)]">Tap when you arrive at the equipment unit. This starts paid preparation time.</p>
     </>}
     {preparation?.clockedIn && <form className="space-y-3" onSubmit={event => { event.preventDefault(); void submit(preparation.requirements); }}>
-      <fieldset disabled={busy} className="space-y-2">
+      <fieldset disabled={busy} className="space-y-4">
         <legend className="font-extrabold text-[var(--brand-green)]">Daily Equipment Preparation</legend>
         <p className="text-sm text-[var(--muted)]">Check each item once it is safe and sufficient for today’s work.</p>
-        {preparation.requirements.map((item, index) => <label key={`${item.key}:${index}`} className="flex items-start gap-2 text-sm">
-          <input type="checkbox" checked={Boolean(checked[index])} onChange={event => setChecked(values => ({ ...values, [index]: event.target.checked }))} />
-          <span>{item.name}{item.minimum > 1 && ` · at least ${item.minimum} ${item.unit}`}</span>
-        </label>)}
+        <p className="text-sm font-semibold" role="status">
+          {preparation.requirements.filter((_, index) => checked[index]).length} of {preparation.requirements.length} checked
+        </p>
+        {[
+          { title: "Equipment & supplies", safety: false },
+          { title: "Safety checks", safety: true },
+        ].map(group => {
+          const items = preparation.requirements
+            .map((item, index) => ({ item, index }))
+            .filter(({ item }) => item.key.startsWith("safety:") === group.safety);
+          if (!items.length) return null;
+          return <div key={group.title} className="overflow-hidden rounded-lg border">
+            <h4 className="bg-neutral-100 px-3 py-2 text-sm font-bold text-[#143d1a]">{group.title}</h4>
+            <div className="divide-y">
+              {items.map(({ item, index }) => <label key={`${item.key}:${index}`} className="flex min-h-11 items-center gap-3 px-3 py-2 text-sm">
+                <input type="checkbox" className="size-5 shrink-0 accent-[#143d1a]" checked={Boolean(checked[index])} onChange={event => setChecked(values => ({ ...values, [index]: event.target.checked }))} />
+                <span className="min-w-0">
+                  <span className="block font-medium">{item.name}</span>
+                  {!group.safety && item.minimum > 0 && <span className="block text-xs text-[var(--muted)]">Minimum {item.minimum}{item.unit === "each" ? "" : ` ${item.unit}`}</span>}
+                </span>
+              </label>)}
+            </div>
+          </div>;
+        })}
       </fieldset>
       <button type="submit" disabled={busy || preparation.requirements.some((_, index) => !checked[index])} className="rounded-lg bg-[#143d1a] px-4 py-2 font-bold text-white disabled:opacity-50">
         Submit Checklist &amp; Clock Out
