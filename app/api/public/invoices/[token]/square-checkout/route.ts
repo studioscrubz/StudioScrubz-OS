@@ -22,6 +22,11 @@ export async function POST(_request: Request, context: RouteContext<"/api/public
     const amountCents = Math.round(balanceDue * 100);
     if (!Number.isSafeInteger(amountCents) || amountCents <= 0) return Response.json({ error: "Invoice balance is invalid." }, { status: 409 });
     const squareEnvironment = getSquareEnvironment();
+    const { data: inPerson, error: inPersonError } = await admin.from("square_checkout_attempts")
+      .select("id").eq("invoice_id", invoice.id).eq("square_environment", squareEnvironment)
+      .like("idempotency_key", "pos:%").in("status", ["Created", "Pending", "Conflict"]).limit(1).maybeSingle();
+    if (inPersonError) throw inPersonError;
+    if (inPerson) return Response.json({ error: "Contact StudioScrubz to confirm the in-person payment before paying online." }, { status: 409 });
     if (invoice.deposit_requested) {
       const { data: active, error: activeError } = await admin.from("square_checkout_attempts")
         .select("amount_cents").eq("invoice_id", invoice.id).eq("square_environment", squareEnvironment)
@@ -31,7 +36,7 @@ export async function POST(_request: Request, context: RouteContext<"/api/public
         return Response.json({ error: "A previous checkout is still open. Contact StudioScrubz before making another payment." }, { status: 409 });
       }
     } else {
-      const { error: staleError } = await admin.from("square_checkout_attempts").update({ status: "Cancelled", conflict_reason: "Invoice balance changed before checkout was completed.", updated_at: new Date().toISOString() }).eq("invoice_id", invoice.id).eq("square_environment", squareEnvironment).in("status", ["Created", "Pending"]).neq("amount_cents", amountCents);
+      const { error: staleError } = await admin.from("square_checkout_attempts").update({ status: "Cancelled", conflict_reason: "Invoice balance changed before checkout was completed.", updated_at: new Date().toISOString() }).eq("invoice_id", invoice.id).eq("square_environment", squareEnvironment).in("status", ["Created", "Pending"]).neq("amount_cents", amountCents).not("idempotency_key", "like", "pos:%");
       if (staleError) throw staleError;
     }
     const { data: reusable } = await admin.from("square_checkout_attempts").select("checkout_url").eq("invoice_id", invoice.id).eq("square_environment", squareEnvironment).eq("amount_cents", amountCents).in("status", ["Created", "Pending"]).not("checkout_url", "is", null).order("created_at", { ascending: false }).limit(1).maybeSingle();
