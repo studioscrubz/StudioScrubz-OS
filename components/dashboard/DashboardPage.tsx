@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { jobTravelLabel } from "@/lib/jobs/progress";
 import { getDashboardData } from "@/lib/services/dashboard";
 import type { DashboardData } from "@/types/dashboard";
 import type { JobWithRelations } from "@/types/job";
@@ -171,7 +172,7 @@ function OperationCard({
         <p className="text-lg font-extrabold text-[#143d1a]">
           {time(job.start_time)}
         </p>
-        <Badge text={job.status} />
+        <Badge text={jobTravelLabel(job) ?? job.status} />
       </div>
       <h3 className="mt-2 text-lg font-extrabold leading-tight text-[#143d1a]">{job.client_name || "Unnamed client"}</h3>
       <p className="text-[10px] font-medium tracking-wide text-neutral-500">{job.job_number}</p>

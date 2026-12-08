@@ -85,6 +85,7 @@ import { MyTeamworkEvents } from "@/components/jobs/MyTeamworkEvents";
 import { MyPerformanceReviews } from "@/components/jobs/EmployeePerformanceReviews";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { MetricCard } from "@/components/ui/MetricCard";
+import { jobTravelLabel, refreshOpenJob } from "@/lib/jobs/progress";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { SectionCard } from "@/components/ui/SectionCard";
 
@@ -127,10 +128,7 @@ export function JobsPage() {
       canViewArchived ? getArchivedJobs() : Promise.resolve([]),
     ]);
     setRows(next);
-    setSelected(current => {
-      const refreshed = current && [...next, ...nextArchived].find(job => job.id === current.id);
-      return current && refreshed ? { ...current, job_technicians:refreshed.job_technicians, assigned_crew_lead_id:refreshed.assigned_crew_lead_id, on_my_way_initiated_at: refreshed.on_my_way_initiated_at } : current;
-    });
+    setSelected(current => refreshOpenJob(current, [...next, ...nextArchived]));
     setArchivedRows(nextArchived);
     setTimeEntries(entries);
     setActiveCrews(crews);
@@ -142,12 +140,7 @@ export function JobsPage() {
   useOperationalRealtime(["jobs", "service_occurrences", "invoices", "job_crew_technicians"], async () => {
     const next = await getJobs();
     setRows(next);
-    setSelected(current => {
-      const updated = current && next.find(job => job.id === current.id);
-      return current && updated
-        ? { ...current, job_technicians: updated.job_technicians, assigned_crew_lead_id: updated.assigned_crew_lead_id, on_my_way_initiated_at: updated.on_my_way_initiated_at }
-        : current;
-    });
+    setSelected(current => refreshOpenJob(current, next));
   });
   useOperationalRealtime(["time_entries"], async () => { setTimeEntries(await getTimeEntries()); });
   useOperationalRealtime(["crews"], async () => { setActiveCrews(await getActiveCrews()); });
@@ -469,7 +462,7 @@ function JobCard({ job, open, timeEntries, employeeId, role, activeCrew, activeT
       </div>
       <div className="flex flex-wrap gap-2 md:max-w-40 md:justify-end">
         <span className="rounded-full bg-[#edf4ec] px-2.5 py-1 text-[10px] font-bold text-[#143d1a]">{job.division}</span>
-        <StatusBadge status={job.status} label={displayJobStatus(job.status)} />
+        <StatusBadge status={job.status} label={jobTravelLabel(job) ?? displayJobStatus(job.status)} />
       </div>
     </div>
     <div className="text-left">
@@ -679,7 +672,7 @@ function JobModal({
   const lifecycleAct = (fn: () => Promise<unknown>, text: string, onSuccess?: () => void) => { setLifecycleError(null); mutate(fn, text, setLifecycleError, onSuccess); };
   return (
     <Modal title={job.client_name || "Unnamed client"} close={close}>
-      <p className="-mt-3 mb-3 text-xs font-medium tracking-wide text-neutral-500">{job.job_number} · {job.status}</p>
+      <p className="-mt-3 mb-3 text-xs font-medium tracking-wide text-neutral-500">{job.job_number} · {jobTravelLabel(job) ?? displayJobStatus(job.status)}</p>
       <div className="mb-3 flex min-w-0 gap-1 overflow-x-auto border-b border-neutral-200" role="tablist" aria-label="Job details">
         {(["Overview", "Scope", "Discoveries", "Changes", "Timeline"] as const).map((item) => (
           <button key={item} type="button" role="tab" aria-selected={tab === item} onClick={() => setTab(item)} className={`shrink-0 border-b-2 px-2 py-2 text-sm font-bold ${tab === item ? "border-[#9a7a17] text-[#143d1a]" : "border-transparent text-neutral-500"}`}>{item}</button>
