@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { getSupabaseClient } from "@/lib/supabase/client";
+import { GPS_TRIP_CHANGED_EVENT } from "@/lib/services/gpsMileage";
 import { useAuth } from "@/components/auth/AuthProvider";
 
 export const OPERATIONAL_TABLES = [
@@ -57,6 +58,27 @@ export function OperationalRealtimeProvider({ children }: { children: ReactNode 
     });
     return () => { void client.removeChannel(channel); };
   }, [activeSignature, activeTables, loading, userId]);
+  const watchesJobs = activeTables.includes("jobs");
+  useEffect(() => {
+    if (loading || !userId || !watchesJobs) return;
+    const refreshJobs = () => {
+      if (document.visibilityState === "visible") {
+        setRevisions(current => ({ ...current, jobs: current.jobs + 1 }));
+      }
+    };
+    // Visible clients re-read their authorized job records if a change event is missed.
+    const timer = window.setInterval(refreshJobs, 30_000);
+    document.addEventListener("visibilitychange", refreshJobs);
+    window.addEventListener("focus", refreshJobs);
+    window.addEventListener(GPS_TRIP_CHANGED_EVENT, refreshJobs);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", refreshJobs);
+      window.removeEventListener("focus", refreshJobs);
+      window.removeEventListener(GPS_TRIP_CHANGED_EVENT, refreshJobs);
+    };
+  }, [loading, userId, watchesJobs]);
+
   const value = useMemo(() => ({ revisions, watch }), [revisions, watch]);
   return <RealtimeContext.Provider value={value}>{children}</RealtimeContext.Provider>;
 }

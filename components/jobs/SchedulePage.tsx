@@ -7,6 +7,7 @@ import {jobBedBathLabel,jobBedBathCompact} from "@/lib/jobs/roomCounts";
 import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { PageHeader } from "@/components/layout/PageHeader";
+import { jobTravelLabel, refreshOpenJob } from "@/lib/jobs/progress";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import type { UserProfile } from "@/types/auth";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -184,6 +185,7 @@ export function SchedulePage({ scheduledJobIds, scheduledClientIds, initialDate 
       canManageTimeOff ? getApprovedAbsences(addDays(today(), -30), addDays(today(), 365)) : Promise.resolve([]),
     ]);
     setJobs(j.filter((x) => !x.archived_at));
+    setDetail(current => refreshOpenJob(current, j));
     setOccurrences(o);
     setWalkthroughs(w);
     setCrews(c);
@@ -556,7 +558,7 @@ export function SchedulePage({ scheduledJobIds, scheduledClientIds, initialDate 
                       <button type="button" onClick={() => { setSelectedDate(date); setView("Day"); }} className={`mb-2 rounded-full px-2 py-1 text-sm font-bold hover:bg-[#edf4ec] ${date === today() ? "bg-[#143d1a] text-white hover:text-[#143d1a]" : inMonth ? "text-[#143d1a]" : "text-neutral-400"}`} aria-label={`View ${pretty(date)}`}>{Number(date.slice(8))}</button>
                       <div className="space-y-1">
                         {dayEvents.slice(0, 3).map((event) => (
-                          <button key={`${event.kind}-${event.id}`} type="button" onClick={() => { if (event.kind === "Job") setDetail(event.job); else if (event.kind === "Internal Event") setInternalDetail(event.internalEvent); else { setSelectedDate(date); setView("Day"); } }} className="block w-full truncate rounded bg-[#edf4ec] px-2 py-1 text-left text-[11px] text-[#143d1a]" title={event.kind === "Job" ? [event.job.client_name || "Job", scheduleJobCity(event.job)].filter(Boolean).join(" · ") : event.kind === "Internal Event" ? event.internalEvent.title : event.kind === "Recurring Service" ? (event.occurrence.agreement.client?.company_name || event.occurrence.agreement.service_name) : walkthroughClient(event.walkthrough)}>{event.time ? `${formatTime(event.time)} ` : ""}{event.kind === "Job" ? [scheduleJobCity(event.job), event.job.client_name || "Job", jobBedBathCompact(event.job.property)].filter(Boolean).join(" · ") : event.kind === "Internal Event" ? event.internalEvent.title : event.kind === "Recurring Service" ? (event.occurrence.agreement.client?.company_name || event.occurrence.agreement.service_name) : walkthroughClient(event.walkthrough)}</button>
+                          <button key={`${event.kind}-${event.id}`} type="button" onClick={() => { if (event.kind === "Job") setDetail(event.job); else if (event.kind === "Internal Event") setInternalDetail(event.internalEvent); else { setSelectedDate(date); setView("Day"); } }} className="block w-full truncate rounded bg-[#edf4ec] px-2 py-1 text-left text-[11px] text-[#143d1a]" title={event.kind === "Job" ? [event.job.client_name || "Job", scheduleJobCity(event.job)].filter(Boolean).join(" · ") : event.kind === "Internal Event" ? event.internalEvent.title : event.kind === "Recurring Service" ? (event.occurrence.agreement.client?.company_name || event.occurrence.agreement.service_name) : walkthroughClient(event.walkthrough)}>{event.time ? `${formatTime(event.time)} ` : ""}{event.kind === "Job" ? [scheduleJobCity(event.job), event.job.client_name || "Job", jobBedBathCompact(event.job.property), jobTravelLabel(event.job) ?? (event.job.status === "In Progress" ? "In Progress" : null)].filter(Boolean).join(" · ") : event.kind === "Internal Event" ? event.internalEvent.title : event.kind === "Recurring Service" ? (event.occurrence.agreement.client?.company_name || event.occurrence.agreement.service_name) : walkthroughClient(event.walkthrough)}</button>
                         ))}
                         {dayEvents.length > 3 && <button type="button" onClick={() => { setSelectedDate(date); setView("Day"); }} className="text-xs font-semibold text-[#143d1a]">+${dayEvents.length - 3} more</button>}
                       </div>
@@ -858,7 +860,7 @@ function JobCard({ job, open }: { job: JobWithRelations; open: () => void }) {
         {job.service_name} | {job.estimated_duration ?? 0}h
       </p>
       <p className="text-[11px] text-neutral-500">{jobAssignmentLabel(job)}</p>
-      <div className="mt-2"><StatusBadge status={job.status} label={displayJobStatus(job.status)} /></div>
+      <div className="mt-2"><StatusBadge status={job.status} label={jobTravelLabel(job) ?? displayJobStatus(job.status)} /></div>
     </button>
   );
 }
@@ -1246,7 +1248,7 @@ function QuickDetail({
             ["Date", job.scheduled_date || "Unscheduled"],
             ["Time", formatTime(job.start_time)],
             ["Duration", `${job.estimated_duration ?? 0} hours`],
-            ["Status", job.status],
+            ["Status", jobTravelLabel(job) ?? displayJobStatus(job.status)],
           ]}
         />
         <Details
