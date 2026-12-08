@@ -42,40 +42,50 @@ export function OperationalRealtimeProvider({ children }: { children: ReactNode 
   }, []);
   const activeTables = useMemo(() => OPERATIONAL_TABLES.filter((table) => (watched[table] ?? 0) > 0), [watched]);
   const activeSignature = activeTables.join(":");
+  const jobsChannelReady = useRef(false);
+  const lastJobRefresh = useRef(0);
   useEffect(() => {
-    if (loading || !userId || activeTables.length === 0) return;
+    if (loading || !userId || !activeSignature) return;
+    const subscribedTables = activeSignature.split(":") as OperationalTable[];
     const client = getSupabaseClient();
     let channel = client.channel(`operational-${userId}-${activeSignature}`);
-    for (const table of activeTables) {
+    for (const table of subscribedTables) {
       channel = channel.on("postgres_changes", { event: "*", schema: "public", table }, () => {
+        if (table === "jobs") lastJobRefresh.current = Date.now();
         setRevisions((current) => ({ ...current, [table]: current[table] + 1 }));
       });
     }
+    let active = true;
     channel.subscribe((status) => {
+      if (!active) return;
+      jobsChannelReady.current = status === "SUBSCRIBED" && subscribedTables.includes("jobs");
       if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
         console.error(`Operational realtime channel status: ${status}`);
       }
     });
-    return () => { void client.removeChannel(channel); };
-  }, [activeSignature, activeTables, loading, userId]);
+    return () => { active = false; jobsChannelReady.current = false; void client.removeChannel(channel); };
+  }, [activeSignature, loading, userId]);
   const watchesJobs = activeTables.includes("jobs");
   useEffect(() => {
     if (loading || !userId || !watchesJobs) return;
-    const refreshJobs = () => {
-      if (document.visibilityState === "visible") {
-        setRevisions(current => ({ ...current, jobs: current.jobs + 1 }));
-      }
+    const refreshJobs = (minimumInterval: number) => {
+      const now = Date.now();
+      if (document.visibilityState !== "visible" || now - lastJobRefresh.current < minimumInterval) return;
+      lastJobRefresh.current = now;
+      setRevisions(current => ({ ...current, jobs: current.jobs + 1 }));
     };
-    // Visible clients re-read their authorized job records if a change event is missed.
-    const timer = window.setInterval(refreshJobs, 30_000);
-    document.addEventListener("visibilitychange", refreshJobs);
-    window.addEventListener("focus", refreshJobs);
-    window.addEventListener(GPS_TRIP_CHANGED_EVENT, refreshJobs);
+    const refreshOnReturn = () => refreshJobs(3_000);
+    const refreshAfterTrip = () => refreshJobs(0);
+    // Keep a fast fallback when disconnected and reconcile less often when realtime is active.
+    const timer = window.setInterval(() => refreshJobs(jobsChannelReady.current ? 120_000 : 30_000), 30_000);
+    document.addEventListener("visibilitychange", refreshOnReturn);
+    window.addEventListener("focus", refreshOnReturn);
+    window.addEventListener(GPS_TRIP_CHANGED_EVENT, refreshAfterTrip);
     return () => {
       window.clearInterval(timer);
-      document.removeEventListener("visibilitychange", refreshJobs);
-      window.removeEventListener("focus", refreshJobs);
-      window.removeEventListener(GPS_TRIP_CHANGED_EVENT, refreshJobs);
+      document.removeEventListener("visibilitychange", refreshOnReturn);
+      window.removeEventListener("focus", refreshOnReturn);
+      window.removeEventListener(GPS_TRIP_CHANGED_EVENT, refreshAfterTrip);
     };
   }, [loading, userId, watchesJobs]);
 
