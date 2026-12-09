@@ -1,4 +1,6 @@
 "use client";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {DirectCustomerServiceScope} from "@/components/jobs/DirectCustomerServiceScope";
 import {jobBedBathLabel} from "@/lib/jobs/roomCounts";
 import { normalizeSmsPhoneNumber, openDeviceSmsApp } from "@/lib/deviceSms";
@@ -21,6 +23,7 @@ import {
   getJobLiveLaborBurn,
   getArchivedJobs,
   getJobs,
+  getJobById,
   joinJob,
   permanentlyDeleteCancelledJob,
   restoreNonArchivedCancelledJob,
@@ -85,7 +88,7 @@ import { MyTeamworkEvents } from "@/components/jobs/MyTeamworkEvents";
 import { MyPerformanceReviews } from "@/components/jobs/EmployeePerformanceReviews";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { MetricCard } from "@/components/ui/MetricCard";
-import { jobTravelLabel, refreshOpenJob } from "@/lib/jobs/progress";
+import { jobTravelLabel } from "@/lib/jobs/progress";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { SectionCard } from "@/components/ui/SectionCard";
 
@@ -98,11 +101,11 @@ const activeStatuses: JobStatus[] = [
 ];
 const terminalStatuses: JobStatus[] = ["Completed", "Cancelled", "Archived"];
 const jobPhotoCategories: readonly JobPhotoCategory[] = ["After", "Before", "Damage / Issue", "Other"];
-export function JobsPage() {
+export function JobsPage({ jobId }: { jobId?: string } = {}) {
+  const router = useRouter();
   const communication = useJobCommunication();
   const { profile } = useAuth();
   const [rows, setRows] = useState<JobWithRelations[]>([]);
-  const [archivedRows, setArchivedRows] = useState<JobWithRelations[]>([]);
   const [timeEntries, setTimeEntries] = useState<TimeEntryWithRelations[]>([]);
   const [activeCrews, setActiveCrews] = useState<CrewWithRelations[]>([]);
   const [activeTechs,setActiveTechs]=useState<EligibleJobTech[]>([]);
@@ -119,17 +122,30 @@ export function JobsPage() {
   const [creating, setCreating] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState<JobWithRelations | null>(null);
   const canViewArchived = Boolean(profile && ["Master Admin", "Administrator"].includes(profile.role));
+  async function loadDetail(id: string) {
+    try {
+      return await getJobById(id);
+    } catch (cause) {
+      if (canViewArchived) {
+        const archived = (await getArchivedJobs()).find(job => job.id === id);
+        if (archived) return archived;
+      }
+      throw cause;
+    }
+  }
   async function load() {
-    const [next, entries, crews, techs, nextArchived] = await Promise.all([
+    if (jobId) {
+      const job = await loadDetail(jobId);
+      setSelected(job);
+      return [job];
+    }
+    const [next, entries, crews, techs] = await Promise.all([
       getJobs(),
       getTimeEntries(),
       getActiveCrews(),
       hasPermission(profile,"jobs.schedule") ? getEligibleJobTechs() : Promise.resolve([]),
-      canViewArchived ? getArchivedJobs() : Promise.resolve([]),
     ]);
     setRows(next);
-    setSelected(current => refreshOpenJob(current, [...next, ...nextArchived]));
-    setArchivedRows(nextArchived);
     setTimeEntries(entries);
     setActiveCrews(crews);
     setActiveTechs(techs);
@@ -138,11 +154,11 @@ export function JobsPage() {
   // Refresh the data that actually changed rather than fetching every jobs-page
   // dependency whenever any operational table emits an update.
   useOperationalRealtime(["jobs", "service_occurrences", "invoices", "job_crew_technicians"], async () => {
+    if (jobId) { setSelected(await loadDetail(jobId)); return; }
     const next = await getJobs();
     setRows(next);
-    setSelected(current => refreshOpenJob(current, next));
   });
-  useOperationalRealtime(["time_entries"], async () => { setTimeEntries(await getTimeEntries()); });
+  useOperationalRealtime(jobId ? [] : ["time_entries"], async () => { setTimeEntries(await getTimeEntries()); });
   useOperationalRealtime(["crews"], async () => { setActiveCrews(await getActiveCrews()); });
   useOperationalRealtime(["employees"], async () => {
     const [crews, techs] = await Promise.all([
@@ -156,12 +172,11 @@ export function JobsPage() {
     let active = true;
     // Jobs are the primary content. Do not hold the entire page behind slower
     // time-entry, crew, technician, or archive requests.
-    void getJobs()
+    void (jobId ? loadDetail(jobId).then(job => [job]) : getJobs())
       .then(jobs => {
         if (!active) return;
-        setRows(jobs);
-        const jobId = new URLSearchParams(window.location.search).get("jobId");
-        if (jobId) setSelected(current => current ?? jobs.find(job => job.id === jobId) ?? null);
+        if (jobId) setSelected(jobs[0] ?? null);
+        else setRows(jobs);
       })
       .catch(cause => {
         if (active) {
@@ -171,7 +186,7 @@ export function JobsPage() {
       })
       .finally(() => { if (active) setLoading(false); });
 
-    void getTimeEntries().then(entries => { if (active) setTimeEntries(entries); })
+    if (!jobId) void getTimeEntries().then(entries => { if (active) setTimeEntries(entries); })
       .catch(cause => { console.error("Job time entries load failed", cause); });
     void getActiveCrews().then(crews => { if (active) setActiveCrews(crews); })
       .catch(cause => { console.error("Job crews load failed", cause); });
@@ -179,20 +194,8 @@ export function JobsPage() {
       void getEligibleJobTechs().then(techs => { if (active) setActiveTechs(techs); })
         .catch(cause => { console.error("Eligible technicians load failed", cause); });
     }
-    if (canViewArchived) {
-      // Archived records are not displayed on Jobs; keep direct job links
-      // working without fetching the full archive for every page visit.
-      const jobId = new URLSearchParams(window.location.search).get("jobId");
-      if (jobId) {
-        void getArchivedJobs().then(archived => {
-          if (!active) return;
-          setArchivedRows(archived);
-          setSelected(current => current ?? archived.find(job => job.id === jobId) ?? null);
-        }).catch(cause => { console.error("Archived job deep link load failed", cause); });
-      }
-    }
     return () => { active = false; };
-  }, [canViewArchived, profile?.role]);
+  }, [canViewArchived, jobId, profile?.role]);
   async function mutate(
     job: JobWithRelations,
     fn: () => Promise<unknown>,
@@ -213,10 +216,7 @@ export function JobsPage() {
         const withRelations = { ...saved, client: saved.client ?? job.client, property: saved.property ?? job.property };
         if (saved.scheduled_date && (text === "Schedule saved." || saved.scheduled_date !== job.scheduled_date || saved.start_time !== job.start_time)) void communication.expose(withRelations, "service_scheduled");
       }
-      const next = await load();
-      setSelected((current) => current?.id === job.id
-        ? next.find((row) => row.id === job.id) ?? null
-        : current);
+      await load();
       if (isJobCompletionResult(result)) {
         if (result.invoiceError) {
           setNotice(null);
@@ -318,7 +318,7 @@ export function JobsPage() {
     <JobCard
       key={job.id}
       job={job}
-      open={() => setSelected(job)}
+      open={() => router.push(`/jobs/${encodeURIComponent(job.id)}`)}
       timeEntries={timeEntries.filter((entry) => entry.job_id === job.id && !entry.archived_at && entry.entry_type === "Job")}
       employeeId={profile?.employee_id ?? null}
       role={profile?.role ?? null}
@@ -331,6 +331,30 @@ export function JobsPage() {
       act={(fn, text, onError, onSuccess) => void mutate(job, fn, text, onError, onSuccess)}
     />
   );
+  if (jobId) return <>
+    {communication.composer}
+    <Link href="/jobs" className={`${secondary} mb-3 inline-flex items-center`}>Back to Jobs</Link>
+    {notice && <Alert text={notice} success />}
+    {error && <Alert text={error} />}
+    {loading && !selected && <p role="status" className="p-3 text-sm">Loading job…</p>}
+      {selected && (
+        <JobDetail
+          job={selected}
+          busy={busy === selected.id}
+          mutate={(fn, text, onError, onSuccess) => void mutate(selected, fn, text, onError, onSuccess)}
+          canEdit={hasPermission(profile, "jobs.edit")}
+          canSchedule={hasPermission(profile, "jobs.schedule")}
+          canArchive={hasPermission(profile, "jobs.archive")}
+          canComplete={hasPermission(profile, "jobs.complete")}
+          canClock={Boolean(profile && ["Master Admin", "Administrator", "Manager", "Crew Lead", "Scrub Technician"].includes(profile.role))}
+          employeeId={profile?.employee_id ?? null}
+          role={profile?.role ?? null}
+          activeCrew={activeCrews.find((crew) => crew.id === selected.assigned_crew_id) ?? null}
+          activeTechs={equipmentCrewOptions(activeCrews.find((crew) => crew.id === selected.assigned_crew_id) ?? null, selected)}
+          canDeletePhotos={Boolean(profile && ["Master Admin", "Administrator", "Manager"].includes(profile.role))}
+        />
+      )}
+  </>;
   return (
     <>
       {communication.composer}
@@ -391,24 +415,6 @@ export function JobsPage() {
           <JobSection title="Cancelled" count={cancelled.length} jobs={cancelled} renderJob={renderJob} muted />
           {filtered.length === 0 && <div className="rounded-2xl border border-dashed bg-white p-8 text-center text-sm text-neutral-500">No jobs match the current filters.</div>}
         </div>
-      )}
-      {selected && (
-        <JobModal
-          job={selected}
-          busy={busy === selected.id}
-          close={() => setSelected(null)}
-          mutate={(fn, text, onError, onSuccess) => void mutate(selected, fn, text, onError, onSuccess)}
-          canEdit={hasPermission(profile, "jobs.edit")}
-          canSchedule={hasPermission(profile, "jobs.schedule")}
-          canArchive={hasPermission(profile, "jobs.archive")}
-          canComplete={hasPermission(profile, "jobs.complete")}
-          canClock={Boolean(profile && ["Master Admin", "Administrator", "Manager", "Crew Lead", "Scrub Technician"].includes(profile.role))}
-          employeeId={profile?.employee_id ?? null}
-          role={profile?.role ?? null}
-          activeCrew={activeCrews.find((crew) => crew.id === selected.assigned_crew_id) ?? null}
-          activeTechs={equipmentCrewOptions(activeCrews.find((crew) => crew.id === selected.assigned_crew_id) ?? null, selected)}
-          canDeletePhotos={Boolean(profile && ["Master Admin", "Administrator", "Manager"].includes(profile.role))}
-        />
       )}
       {creating && <DirectJobModal close={() => setCreating(false)} created={async (job) => { void communication.expose(job, "service_scheduled"); setCreating(false); await load(); setNotice("Job created successfully."); }} />}
       {confirmingDelete && (
@@ -547,10 +553,9 @@ function JobCardCompletedTime({ job, entries }: { job: JobWithRelations; entries
   const actualDuration = job.operational_started_at && job.operational_ended_at ? shortDuration(Date.parse(job.operational_ended_at) - Date.parse(job.operational_started_at)) : "—";
   return <div className="mt-3 rounded-lg bg-[#f6f8f5] p-2 text-xs text-neutral-700"><p className="font-extrabold text-[#143d1a]">COMPLETED</p><p className="mt-1">{job.operational_started_at ? `Started ${displayTime(job.operational_started_at)}` : "Start time unavailable"}</p><p>{job.operational_ended_at ? `Ended ${displayTime(job.operational_ended_at)}` : "End time unavailable"}</p><p className="mt-1">Actual {actualDuration} · Total labor {shortDuration(totalLabor * 3_600_000)}</p></div>;
 }
-function JobModal({
+function JobDetail({
   job,
   busy,
-  close,
   mutate,
   canEdit,
   canSchedule,
@@ -565,7 +570,6 @@ function JobModal({
 }: {
   job: JobWithRelations;
   busy: boolean;
-  close: () => void;
   mutate: JobAction;
   canEdit: boolean;
   canSchedule: boolean;
@@ -625,7 +629,7 @@ function JobModal({
   }, []);
   function status(next: JobStatus) {
     if (next === "Scheduled" && !job.scheduled_date) return;
-    mutate(() => updateJobStatus(job.id, next), `Job moved to ${next}.`, undefined, close);
+    mutate(() => updateJobStatus(job.id, next), `Job moved to ${next}.`);
   }
   function requestTimeOffOverrideReason(cause: unknown) {
     const detail = message(cause, "The Job could not be saved.");
@@ -671,7 +675,8 @@ function JobModal({
     && (eligibility.showStart || (canClock && eligibility.canJoin) || (job.status === "In Progress" && canSupervisorComplete));
   const lifecycleAct = (fn: () => Promise<unknown>, text: string, onSuccess?: () => void) => { setLifecycleError(null); mutate(fn, text, setLifecycleError, onSuccess); };
   return (
-    <Modal title={job.client_name || "Unnamed client"} close={close}>
+    <article aria-label="Job details" className="mx-auto w-full min-w-0 max-w-5xl rounded-xl border bg-white p-3 sm:p-5">
+      <h1 className="mb-4 break-words text-xl font-extrabold text-[#143d1a]">{job.client_name || "Unnamed client"}</h1>
       <p className="-mt-3 mb-3 text-xs font-medium tracking-wide text-neutral-500">{job.job_number} · {jobTravelLabel(job) ?? displayJobStatus(job.status)}</p>
       <div className="mb-3 flex min-w-0 gap-1 overflow-x-auto border-b border-neutral-200" role="tablist" aria-label="Job details">
         {(["Overview", "Scope", "Discoveries", "Changes", "Timeline"] as const).map((item) => (
@@ -732,8 +737,6 @@ function JobModal({
               () =>
                 saveSchedule(),
               "Schedule saved.",
-              undefined,
-              close,
             )
           }
           className={primary}
@@ -776,7 +779,7 @@ function JobModal({
           )}
           <button
             disabled={busy || (assignmentKind==="crew"&&!crewId) || (assignmentKind==="individual"&&!employeeIdTarget)}
-            onClick={() => mutate(assign, "Worker assignment saved.", undefined, close)}
+            onClick={() => mutate(assign, "Worker assignment saved.")}
             className={`${primary} mt-3`}
           >
             Save Assignment
@@ -829,13 +832,13 @@ function JobModal({
         <section className="mt-2 rounded-lg border border-[#143d1a]/20 bg-[#f6f8f5] p-3">
           <h3 className="font-extrabold text-[#143d1a]">Job Lifecycle</h3>
           {clockError && <p role="alert" className="mt-2 text-sm font-bold text-red-700">{clockError}</p>}
-          {eligibility.showStart && <button disabled={busy} className={`${primary} mt-3`} onClick={() => { if (job.assigned_crew_id) { setLifecycleError(null); setShowPresence(true); return; } lifecycleAct(async () => { const startedJob = await startOperationalJob(job.id); await joinJob(job.id); return { communicationEvent: "team_arrived" as const, job: startedJob }; }, "Job started. You were automatically joined to the Job.", close); }}>START JOB</button>}
+          {eligibility.showStart && <button disabled={busy} className={`${primary} mt-3`} onClick={() => { if (job.assigned_crew_id) { setLifecycleError(null); setShowPresence(true); return; } lifecycleAct(async () => { const startedJob = await startOperationalJob(job.id); await joinJob(job.id); return { communicationEvent: "team_arrived" as const, job: startedJob }; }, "Job started. You were automatically joined to the Job."); }}>START JOB</button>}
           {canClock && eligibility.canJoin && !clockError && (
             <>
               <button
                 disabled={busy || clock === null || Boolean(clock?.clockedIn)}
                 className={`${clock?.clockedIn ? joined : primary} mt-3`}
-                onClick={() => lifecycleAct(() => joinJob(job.id), "You joined the Job.", close)}
+                onClick={() => lifecycleAct(() => joinJob(job.id), "You joined the Job.")}
               >
                 {clock?.clockedIn ? "ALREADY JOINED" : "JOIN JOB"}
               </button>
@@ -847,7 +850,7 @@ function JobModal({
           {job.status === "In Progress" && canSupervisorComplete && clock && clock.activeWorkerCount > 0 && <p className="mt-3 rounded-lg bg-amber-50 p-3 text-sm font-bold text-amber-800">END JOB will stop payroll for all {clock.activeWorkerCount} joined crew {clock.activeWorkerCount === 1 ? "member" : "members"} at the same time.</p>}
           {job.status === "In Progress" && canSupervisorComplete && hasFinishedPhoto === false && <p role="alert" className="mt-3 rounded-lg bg-red-50 p-3 text-sm font-bold text-red-700">Upload finished-job photos before ending this job. <a className="underline" href="#finished-job-photos" onClick={() => setPhotosExpanded(true)}>Open the photo uploader.</a></p>}
           {job.status === "In Progress" && canSupervisorComplete && hasFinishedPhoto === null && <p role="status" className="mt-3 text-sm text-neutral-600">Checking finished-job photos…</p>}
-          {job.status === "In Progress" && canSupervisorComplete && <button disabled={busy || hasFinishedPhoto !== true} onClick={() => mutate(() => completeInProgressJob(job.id), "Job ended. Payroll stopped for everyone joined, who remain Active on the platform.", undefined, close)} className={`${primary} mt-3`}>END JOB</button>}
+          {job.status === "In Progress" && canSupervisorComplete && <button disabled={busy || hasFinishedPhoto !== true} onClick={() => mutate(() => completeInProgressJob(job.id), "Job ended. Payroll stopped for everyone joined, who remain Active on the platform.")} className={`${primary} mt-3`}>END JOB</button>}
         </section>
       )}
       <div className="mt-6 flex flex-wrap gap-2">
@@ -867,7 +870,7 @@ function JobModal({
             disabled={busy}
             onClick={() => {
               const note = window.prompt("Cancellation note") ?? "";
-              mutate(() => cancelJob(job.id, note), "Job cancelled.", undefined, close);
+              mutate(() => cancelJob(job.id, note), "Job cancelled.");
             }}
             className={secondary}
           >
@@ -886,7 +889,7 @@ function JobModal({
         {canArchive && job.status !== "Archived" && (
           <button
             disabled={busy}
-            onClick={() => mutate(() => archiveJob(job.id), "Job archived.", undefined, close)}
+            onClick={() => mutate(() => archiveJob(job.id), "Job archived.")}
             className={secondary}
           >
             Archive
@@ -906,7 +909,7 @@ function JobModal({
                 () => restoreNonArchivedCancelledJob(job.id),
                 "Job restored and reopened.",
                 undefined,
-                close,
+                () => setConfirmingRestore(false),
               )}>Confirm Restore and Reopen</button>
             </div>
           </section>
@@ -925,12 +928,12 @@ function JobModal({
       job: await startOperationalJobWithPresence(job.id, presence),
     }),
     "Job started. Present crew members were clocked in.",
-    () => { setShowPresence(false); close(); },
+    () => setShowPresence(false),
   );
 }}
       />}
       </div> : tab === "Scope" ? <JobScopePanel jobId={job.id} recordDiscovery={(question) => { setDiscoveryPrefill(question); setTab("Discoveries"); }} /> : tab === "Discoveries" ? <JobDiscoveriesPanel jobId={job.id} role={role} prefillDescription={discoveryPrefill} clearPrefill={() => setDiscoveryPrefill(null)} createChange={(discovery) => { setChangePrefill(discovery); setTab("Changes"); }} /> : tab === "Changes" ? <JobChangesPanel jobId={job.id} role={role} prefill={changePrefill} clearPrefill={() => setChangePrefill(null)} /> : <JobTimelinePanel jobId={job.id} role={role} />}
-    </Modal>
+    </article>
   );
 }
 type PresenceDraft = {
@@ -1273,27 +1276,6 @@ function Select({
         <option key={x} value={x}>{labels?.get(x) ?? (x === "All" && labels ? "All crews" : x === "Crew Assigned" ? "Assigned" : x)}</option>
       ))}
     </select>
-  );
-}
-function Modal({
-  title,
-  close,
-  children,
-}: {
-  title: string;
-  close: () => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="fixed inset-0 z-[90] grid place-items-center overflow-y-auto bg-[#07190a]/70 p-2 sm:p-5">
-      <section role="dialog" aria-modal="true" aria-label={title} className="max-h-[94dvh] w-full min-w-0 max-w-4xl overflow-y-auto rounded-xl bg-white p-3 sm:p-5">
-        <button aria-label="Close job details" onClick={close} className="float-right min-h-11 min-w-11 text-xl">
-          ×
-        </button>
-        <h2 className="mb-4 break-words pr-12 text-lg font-extrabold text-[#143d1a]">{title}</h2>
-        {children}
-      </section>
-    </div>
   );
 }
 function Details({ title, rows, testId }: { title: string; rows: string[][]; testId: string }) {

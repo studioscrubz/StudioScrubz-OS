@@ -603,7 +603,6 @@ export function SchedulePage({ scheduledJobIds, scheduledClientIds, initialDate 
             setDetail(null);
           }}
           saved={async (text, actionError) => {
-            setDetail(null);
             await load();
             if (actionError) {
               setNotice(null);
@@ -1230,6 +1229,7 @@ function QuickDetail({
     } catch (x) {
       console.error("Job operation failed", x);
       setError(msg(x));
+    } finally {
       setBusy(false);
     }
   }
@@ -1262,7 +1262,7 @@ function QuickDetail({
           ]}
         />
       </div>
-      <Link href={`/jobs?jobId=${encodeURIComponent(job.id)}`} className={`${primary} mt-4 inline-block`}>View Full Job</Link>
+      <Link href={`/jobs/${encodeURIComponent(job.id)}`} className={`${primary} mt-4 inline-block`}>View Full Job</Link>
       {canViewJobTime && <JobTimeSummary job={job} />}
       <h3 className="mt-5 font-extrabold text-[#143d1a]">Scope</h3>
       <DirectCustomerServiceScope jobId={job.id}/>
@@ -1284,7 +1284,7 @@ function QuickDetail({
           {error && <Alert text={error} />}
           <div className="mt-5 flex flex-wrap gap-2">
             <ContractServiceRecordAction jobId={job.id} />
-            <Link href={`/jobs?jobId=${job.id}`} className={primary}>
+            <Link href={`/jobs/${job.id}`} className={primary}>
               Manage Job Time
             </Link>
             <button disabled={busy} className={secondary} onClick={reschedule}>
