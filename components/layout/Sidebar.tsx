@@ -8,7 +8,7 @@ import { usePathname } from "next/navigation";
 
 import { useRouter } from "next/navigation";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { useEffect } from "react";
 
@@ -155,74 +155,61 @@ export function Sidebar({ onClose }: { onClose: () => void }) {
 
   const [messageCount, setMessageCount] = useState(0);
   const [screeningCount, setScreeningCount] = useState(0);
+  const canReviewScreening = hasPermission(auth.profile, "backgroundScreening.manage");
+  const viewingScreening = pathname === "/employees/background-screening";
+  const profileId = auth.profile?.id;
   useEffect(() => {
-    if (!hasPermission(auth.profile, "backgroundScreening.manage")) return;
+    if (!canReviewScreening) return;
     let active = true;
     void fetch("/api/employees/background-screening?summary=1", { cache: "no-store" })
       .then(async response => response.ok ? await response.json() : {needsReview:0})
       .then(summary => { if(active) setScreeningCount(Math.max(0, Number(summary.needsReview) || 0)); })
       .catch(() => { if(active) setScreeningCount(0); });
     return () => { active=false; };
-  }, [auth.profile, pathname]);
+  }, [canReviewScreening, profileId, viewingScreening]);
 
 
 
 
-  async function loadAttentionCount() {
+  const canViewAttention = hasPermission(auth.profile, "attention.view");
+  const requestAttentionCount = useRef<() => void>(() => {});
+  useEffect(() => {
+    if (!profileId || !canViewAttention) return;
+    let active = true;
+    let pending = false;
+    let running = false;
+    let timer: number | undefined;
+    let lastFetchAt = 0;
 
-    if (!hasPermission(auth.profile, "attention.view")) {
-
-      return setAttentionCounts({ total: 0, contractorRequests: 0 });
-
+    // Badge work is shared by every workspace page. Let the page start first
+    // and combine bursts from realtime, focus, and local changes.
+    function schedule() {
+      pending = true;
+      if (running || timer !== undefined) return;
+      timer = window.setTimeout(() => {
+        timer = undefined;
+        pending = false;
+        running = true;
+        lastFetchAt = Date.now();
+        void getAttentionSummary()
+          .then(summary => { if (active) setAttentionCounts(summary); })
+          .catch(cause => { if (active) console.error("Attention badge load failed", cause); })
+          .finally(() => {
+            running = false;
+            if (active && pending) schedule();
+          });
+      }, Math.max(2_000, lastFetchAt + 15_000 - Date.now()));
     }
 
-
-
-    setAttentionCounts(await getAttentionSummary());
-
-  }
-
-
-
-  useEffect(() => {
-
-    let active = true;
-
-
-
-    if (!hasPermission(auth.profile, "attention.view")) return;
-
-
-
-    void getAttentionSummary()
-
-      .then((summary) => {
-
-        if (active) setAttentionCounts(summary);
-
-      })
-
-      .catch((cause) =>
-
-        console.error("Attention badge load failed", cause),
-
-      );
-
-
-
+    requestAttentionCount.current = schedule;
+    schedule();
     return () => {
-
       active = false;
-
+      window.clearTimeout(timer);
+      requestAttentionCount.current = () => {};
     };
-
-  }, [auth.profile, pathname]);
-
-
-
-  useAttentionRefresh(loadAttentionCount);
-
-
+  }, [profileId, canViewAttention]);
+  useAttentionRefresh(() => requestAttentionCount.current());
 
   async function loadMessageCount() {
 
@@ -369,6 +356,7 @@ export function Sidebar({ onClose }: { onClose: () => void }) {
           <Link
 
             href="/attention"
+            prefetch={false}
 
             onClick={onClose}
 
@@ -449,6 +437,7 @@ export function Sidebar({ onClose }: { onClose: () => void }) {
           <Link
 
             href="/messages"
+            prefetch={false}
 
             onClick={onClose}
 
@@ -867,6 +856,7 @@ function NavItem({
       <Link
 
         href={item.href}
+        prefetch={false}
 
         onClick={onNavigate}
 

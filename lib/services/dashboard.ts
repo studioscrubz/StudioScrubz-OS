@@ -1,4 +1,4 @@
-﻿import { hasPermission } from "@/lib/auth/permissions";
+import { hasPermission } from "@/lib/auth/permissions";
 import { getCurrentProfile } from "@/lib/services/auth";
 import { getActiveCrews } from "@/lib/services/crews";
 import { getJobs, getJobProposalIds, getJobsForDateRange } from "@/lib/services/jobs";
@@ -6,20 +6,20 @@ import { getEstimates } from "@/lib/services/estimates";
 import { getWalkthroughs, getWalkthroughsForEstimates } from "@/lib/services/walkthroughs";
 import { getProposals, isProposalDueToExpire } from "@/lib/services/proposals";
 import { getAgreements } from "@/lib/services/agreements";
-import { getInvoices, isPastDueInvoice } from "@/lib/services/invoices";
-import { getAttentionItems as getOperationalAttentionItems } from "@/lib/services/attention";
+import { getSupabaseClient } from "@/lib/supabase/client";
+import { getAttentionItems as getOperationalAttentionItems, summarizeAttention } from "@/lib/services/attention";
 import { compareWalkthroughSchedule, isScheduledWalkthrough, proposalRetiresWalkthrough } from "@/lib/walkthroughWorkflow";
 import type { DashboardData, DashboardAttentionItem } from "@/types/dashboard";
 import type { JobWithRelations } from "@/types/job";
 
-export async function getDashboardData(): Promise<DashboardData> {
+export async function getDashboardData({ includeAttention = true } = {}): Promise<DashboardData> {
   const profile = await getCurrentProfile();
   if (!profile?.is_active || !hasPermission(profile, "dashboard.view")) throw new Error("Dashboard access denied.");
   const today = localDate(), tomorrow = addDays(today, 1);
   const canJobs = hasPermission(profile, "jobs.view");
   const canEstimates = hasPermission(profile, "estimates.view");
   const canProposals = hasPermission(profile, "proposals.view");
-  const [estimates, estimateLinks, walkthroughs, proposals, jobProposalIds, agreements, jobRows, todaysJobs, previewRows, invoices, crews, attention] = await Promise.all([
+  const [estimates, estimateLinks, walkthroughs, proposals, jobProposalIds, agreements, jobRows, previewRows, pastDueInvoices, crews, attention] = await Promise.all([
     canEstimates ? readSection("Estimates", getEstimates) : Promise.resolve([]),
     canEstimates ? readSection("Estimate routing", getWalkthroughsForEstimates) : Promise.resolve([]),
     hasPermission(profile, "walkthroughs.view") ? readSection("Walkthroughs", getWalkthroughs) : Promise.resolve([]),
@@ -27,11 +27,10 @@ export async function getDashboardData(): Promise<DashboardData> {
     canProposals ? readSection("Proposal Job routing", getJobProposalIds) : Promise.resolve([]),
     canProposals && hasPermission(profile, "agreements.view") ? readSection("Agreements", getAgreements) : Promise.resolve([]),
     canJobs ? readSection("Jobs", getJobs) : Promise.resolve([]),
-    canJobs ? readSection("Today?s Operations", () => getTodaysJobs(today)) : Promise.resolve([]),
     canJobs ? readSection("Schedule Preview", () => getJobsForDateRange(today, tomorrow)) : Promise.resolve([]),
-    hasPermission(profile, "invoices.view") ? readSection("Invoices", getInvoices) : Promise.resolve([]),
+    hasPermission(profile, "invoices.view") ? readSection("Invoices", () => countPastDueInvoices(today)) : Promise.resolve(0),
     hasPermission(profile, "crews.view") ? readSection("Crews", getActiveCrews) : Promise.resolve([]),
-    hasPermission(profile, "attention.view") ? readSection("Attention", getOperationalAttentionItems) : Promise.resolve([]),
+    includeAttention && hasPermission(profile, "attention.view") ? readSection("Attention", getOperationalAttentionItems) : Promise.resolve([]),
   ]);
 
   // Open Estimates excludes lifecycle-complete Converted records by status and
@@ -56,13 +55,14 @@ export async function getDashboardData(): Promise<DashboardData> {
   const activeJobs = jobRows.filter(row => !row.archived_at && !["Cancelled", "Archived"].includes(row.status));
   const jobCount = (status: string) => activeJobs.filter(row => row.status === status).length;
   const preview = operationalScheduleRows(previewRows);
+  const todaysJobs = preview.filter(job => job.scheduled_date === today);
   return {
     metrics: {
       openEstimates: openEstimates.length,
       upcomingWalkthroughs: upcoming.length,
       pendingProposals: proposalCount("Draft", "Ready for Approval", "Approved", "Sent", "Viewed", "Accepted"),
       jobsToday: todaysJobs.length,
-      pastDueInvoices: invoices.filter(row => !row.archived_at && isPastDueInvoice(row)).length,
+      pastDueInvoices,
     },
     todaysJobs,
     upcomingWalkthroughs: upcoming.slice(0, 5),
@@ -77,8 +77,30 @@ export async function getDashboardData(): Promise<DashboardData> {
     jobs: { ready: jobCount("Ready to Schedule"), scheduled: jobCount("Scheduled"), crewAssigned: jobCount("Crew Assigned"), inProgress: jobCount("In Progress"), completed: jobCount("Completed") },
     crews: crews.map(crew => ({ crew, todayJobs: todaysJobs.filter(job => job.assigned_crew_id === crew.id).length, inProgress: todaysJobs.some(job => job.assigned_crew_id === crew.id && job.status === "In Progress") })),
     individualJobs: todaysJobs.filter(job => Boolean(job.assigned_employee_id)),
-    attention: attention.slice(0, 12).map(entry => ({ id: entry.id, type: entry.type, record: entry.entity_label ?? entry.record_type, description: entry.title, action: entry.action_label, href: entry.action_url })),
-    preview: { today: preview.filter(job => job.scheduled_date === today), tomorrow: preview.filter(job => job.scheduled_date === tomorrow) },
+    attention: dashboardAttentionRows(attention),
+    preview: { today: todaysJobs, tomorrow: preview.filter(job => job.scheduled_date === tomorrow) },
+  };
+}
+
+async function countPastDueInvoices(today: string) {
+  const { count, error } = await getSupabaseClient().from("invoices").select("id", { count: "exact", head: true })
+    .is("archived_at", null).lt("due_date", today).gt("balance_due", 0).not("status", "in", "(Paid,Cancelled,Archived)");
+  if (error) throw error;
+  return count ?? 0;
+}
+
+function dashboardAttentionRows(items: Awaited<ReturnType<typeof getOperationalAttentionItems>>): DashboardAttentionItem[] {
+  return items.slice(0, 12).map(entry => ({ id: entry.id, type: entry.type, record: entry.entity_label ?? entry.record_type, description: entry.title, action: entry.action_label, href: entry.action_url }));
+}
+
+export async function getDashboardAttention() {
+  const profile = await getCurrentProfile();
+  if (!profile?.is_active || !hasPermission(profile, "attention.view")) throw new Error("Attention access denied.");
+  const all = await getOperationalAttentionItems("All");
+  const active = all.filter(item => !item.attention_state);
+  return {
+    items: dashboardAttentionRows(active),
+    summary: { ...summarizeAttention(active), snoozed: all.filter(item => item.attention_state?.state === "Snoozed").length },
   };
 }
 
