@@ -2,7 +2,8 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { jobTravelLabel } from "@/lib/jobs/progress";
-import { getDashboardData } from "@/lib/services/dashboard";
+import { useOperationalRealtime } from "@/components/realtime/OperationalRealtimeProvider";
+import { getDashboardAttention, getDashboardData } from "@/lib/services/dashboard";
 import type { DashboardData } from "@/types/dashboard";
 import type { JobWithRelations } from "@/types/job";
 import { DashboardRecurringServices } from "@/components/agreements/DashboardRecurringServices";
@@ -20,12 +21,14 @@ export function DashboardPage() {
   const { profile } = useAuth();
   const [data, setData] = useState<DashboardData | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const canViewAttention = hasPermission(profile, "attention.view");
+  const [attention, setAttention] = useState<Awaited<ReturnType<typeof getDashboardAttention>> | null>(null);
   const [attentionError, setAttentionError] = useState<string | null>(null);
   const [dismissingAttention, setDismissingAttention] = useState<string | null>(null);
   async function load() {
     setError(null);
     try {
-      setData(await getDashboardData());
+      setData(await getDashboardData({ includeAttention: false }));
     } catch (x) {
       console.error("Dashboard load failed", x);
       setError(
@@ -38,7 +41,7 @@ export function DashboardPage() {
     setAttentionError(null);
     try {
       await dismissAttentionItem(attentionKey);
-      await load();
+      await loadAttention();
     } catch (cause) {
       console.error("Dashboard Attention dismissal failed", cause);
       setAttentionError("The message could not be dismissed. Please try again.");
@@ -46,10 +49,24 @@ export function DashboardPage() {
       setDismissingAttention(null);
     }
   }
-  useAttentionRefresh(load, ["estimates", "clients", "properties", "crews", "employees", "invoice_job_lines"]);
+  const canLoadAttention = canViewAttention && Boolean(data || error);
+  async function loadAttention() {
+    if (!canLoadAttention) return;
+    setAttention(await getDashboardAttention());
+    setAttentionError(null);
+  }
+  useOperationalRealtime(["jobs", "estimates", "walkthroughs", "proposals", "service_agreements", "invoices", "crews"], load);
+  useAttentionRefresh(loadAttention);
+  useEffect(() => {
+    if (!canLoadAttention) return;
+    let active = true;
+    void getDashboardAttention().then(value => { if (active) setAttention(value); })
+      .catch(() => { if (active) setAttentionError("Attention items could not be loaded."); });
+    return () => { active = false; };
+  }, [canLoadAttention]);
   useEffect(() => {
     let active = true;
-    void getDashboardData()
+    void getDashboardData({ includeAttention: false })
       .then((value) => {
         if (active) setData(value);
       })
@@ -66,7 +83,7 @@ export function DashboardPage() {
       active = false;
     };
   }, []);
-  if (!data && !error) return <Skeleton />;
+
   const kpis: Array<{ label: string; value: number; permission: Permission }> = data ? [
     { label: "Jobs Today", value: data.metrics.jobsToday, permission: "jobs.view" },
     { label: "Upcoming Walkthroughs", value: data.metrics.upcomingWalkthroughs, permission: "walkthroughs.view" },
@@ -89,6 +106,7 @@ export function DashboardPage() {
           </button>
         </div>
       )}
+      {!data && !error && <Skeleton />}
       {profile?.role !== "Sales" && <DashboardTimeClockControl employeeId={profile?.employee_id ?? null} />}
       {data && (
         <>
@@ -113,14 +131,14 @@ export function DashboardPage() {
       <DashboardActiveEmployeesMonitor />
       {data && (
         <>
-          {hasPermission(profile, "attention.view") && <AttentionSummaryWidget />}
+          {hasPermission(profile, "attention.view") && <AttentionSummaryWidget summary={attention?.summary ?? null} />}
           {hasPermission(profile, "agreements.view") && <DashboardRecurringServices />}
           <section className="mt-6 grid gap-6 xl:grid-cols-[1.2fr_.8fr]">
             <Panel title="Attention Required">
               {attentionError && <p role="alert" className="mb-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm font-bold text-red-700">{attentionError}</p>}
-              {data.attention.length ? (
+              {attention?.items.length ? (
                 <div className="space-y-3">
-                  {data.attention.filter((item) => hasPermission(profile, permissionForPath(item.href))).map((a) => (
+                  {attention.items.filter((item) => hasPermission(profile, permissionForPath(item.href))).map((a) => (
                     <div
                       key={a.id}
                       className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50/60 p-4"
@@ -138,7 +156,7 @@ export function DashboardPage() {
                   ))}
                 </div>
               ) : (
-                <Empty text="No items currently require attention." />
+                <Empty text={canViewAttention && !attention && !attentionError ? "Loading attention items…" : "No items currently require attention."} />
               )}
             </Panel>
             <QuickActions />
@@ -438,7 +456,6 @@ function Empty({ text }: { text: string }) {
 function Skeleton() {
   return (
     <>
-      <Header />
       <div className="mt-7 grid grid-cols-2 gap-4 xl:grid-cols-6">
         {Array.from({ length: 6 }, (_, i) => (
           <div
