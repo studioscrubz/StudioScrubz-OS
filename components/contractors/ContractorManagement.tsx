@@ -261,21 +261,21 @@ export function ContractorManagement({view}: {view:ContractorView}){
  ];
  const actionQueue=<Panel title={view==="dashboard"?"Needs Your Action":"Completed Work & Invoicing"}>
   {!actionGroups.some(group=>group.rows.length>0)&&<p className="text-sm text-[var(--muted)]">No actions waiting.</p>}
-  {actionGroups.filter(group=>group.rows.length>0).map(group=><section key={group.title} className="border-b border-[var(--border)] pb-2 last:border-0">
+  {actionGroups.filter(group=>group.rows.length>0).map(group=><section key={group.title} className="@container border-b border-[var(--border)] pb-2 last:border-0">
    <h3 className="px-2 pt-2 text-sm font-bold text-[var(--brand-green)]">{group.title} ({group.rows.length})</h3>
    <ul className="divide-y divide-[var(--border)]">{group.rows.map(opportunity=>(
-    <li key={opportunity.id} className="flex flex-wrap items-center justify-between gap-2 p-2">
-     <div className="min-w-0 flex-1 text-sm">
+    <li key={opportunity.id} className="grid min-w-0 gap-3 px-2 py-3 @min-[42rem]:grid-cols-[minmax(0,1fr)_auto] @min-[42rem]:items-center">
+     <div className="min-w-0 space-y-1 text-sm">
       <p className="break-words font-bold">{opportunity.property_name??opportunity.property_address}</p>
       <p className="break-words text-xs text-[var(--muted)]">{companies.find(company=>company.id===opportunity.company_id)?.name??"Contractor"} · {opportunity.service_type} · {opportunity.opportunity_number}</p>
      </div>
-     <div className="flex flex-wrap items-center gap-2">
+     <div className="grid min-w-0 gap-2 @min-[30rem]:flex @min-[30rem]:flex-wrap @min-[30rem]:items-center">
       {view==="jobs"&&group.title==="Ready for Quality Review"&&opportunity.linked_job_id?<>
-       <Link className={secondary} href={`/jobs?jobId=${opportunity.linked_job_id}`}>Open Job</Link>
-       <button type="button" className={button} disabled={busy} onClick={()=>void run("approveQuality",{opportunityId:opportunity.id})}>Approve Completed Work</button>
+       <Link className={`${secondary} flex min-h-11 items-center justify-center text-center`} href={`/jobs?jobId=${opportunity.linked_job_id}`}>Open Job</Link>
+       <button type="button" className={`${button} min-h-11 whitespace-normal text-center`} disabled={busy} onClick={()=>void run("approveQuality",{opportunityId:opportunity.id})}>Approve Completed Work</button>
       </>:view==="jobs"?
-       <button type="button" className={secondary} onClick={()=>setOpportunityId(opportunity.id)}>{group.action}</button>:
-       <Link className={secondary} href={`/contractors/${group.path}?opportunityId=${opportunity.id}`}>{group.action}</Link>}
+       <button type="button" className={`${secondary} flex min-h-11 items-center justify-center text-center`} onClick={()=>setOpportunityId(opportunity.id)}>{group.action}</button>:
+       <Link className={`${secondary} flex min-h-11 items-center justify-center text-center`} href={`/contractors/${group.path}?opportunityId=${opportunity.id}`}>{group.action}</Link>}
      </div>
     </li>
    ))}</ul>
