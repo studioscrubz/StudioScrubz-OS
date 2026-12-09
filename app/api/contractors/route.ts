@@ -1,7 +1,7 @@
 import {contractorInvoiceAttachment} from "@/lib/email/contractorInvoiceAttachment";
 import {requirePaymentProtection} from "@/lib/contractors/paymentProtectionServer";
 import { isLjContractor } from "@/lib/email/ljDeliveryPolicy";
-import { LJ_STOREFRONT_SERVICE, ljStorefrontScope } from "@/lib/contractors/ljStorefront";
+import { LJ_STOREFRONT_SERVICE, ljStorefrontScope, lululemonWorkOrder } from "@/lib/contractors/ljStorefront";
 import {contractorServiceScope,starbucksScope,type ContractorScopeCatalog} from "@/lib/contractors/scopeCatalog";
 import {contractorBookingFrequency} from "@/lib/contractors/bookingFrequency";
 import {bookingClientKind,bravaPayout} from "@/lib/contractors/bravaPayout";
@@ -689,6 +689,10 @@ export async function POST(request:Request){
    if(!/^\d{5}(?:-\d{4})?$/.test(address.zip))
     throw new ContractorAccessError("Enter a valid ZIP code.",400);
    const fullAddress=[address.street,address.line2,address.city,`${address.state} ${address.zip}`].filter(Boolean).join(", ");
+   const workOrder = contractorBookingFrequency(input.frequency)==="One-Time" && type==="Commercial" && scopedCompany?.name?.trim().toLowerCase()==="lj facility services llc"
+    ? lululemonWorkOrder({address:address.street,city:address.city,property_name:propertyName},serviceType,date) : null;
+   const instructions=optional(input.instructions,5000);
+
    const startTime=required(input.requestedTime,"start time",5);
    if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(startTime))
     throw new ContractorAccessError("Select a valid start time.",400);
@@ -713,7 +717,7 @@ export async function POST(request:Request){
     requested_time:startTime,estimated_person_hours:hours,
     cleaner_count:cleanersRequested,
     proposed_amount:proposed,pricing_basis:required(input.pricingBasis??"Flat Price","pricing basis",80),
-    special_instructions:optional(input.instructions,5000),access_arrangements:optional(input.access,2500),
+    special_instructions:[workOrder&&`LJ work order number: ${workOrder}`,instructions].filter(Boolean).join("\n\n")||null,access_arrangements:optional(input.access,2500),
    };
    const confirmedSubmission=!importing&&input.confirmedSubmission===true;
    const summary=confirmedSubmission

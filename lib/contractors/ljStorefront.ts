@@ -16,3 +16,16 @@ export function ljStorefrontScope(company: string | null | undefined, service: s
   return company && isLjContractor(company, null) && service.trim().toLowerCase() === LJ_STOREFRONT_SERVICE.toLowerCase()
     ? LJ_STOREFRONT_SCOPE : null;
 }
+
+export function lululemonWorkOrder(site: { address: string; city: string | null; property_name: string | null } | null, service: string, date: string) {
+  if (!site || !/^lululemon\b/i.test(site.property_name ?? "") || !/^1545\s+disneyland\b/i.test(site.address.trim()) || site.city?.trim().toLowerCase() !== "anaheim") return null;
+  const name = service.trim().toLowerCase();
+  if (name === LJ_STOREFRONT_SERVICE.toLowerCase()) {
+    if (date >= "2026-12-01" && date <= "2026-12-21") return "LJ-EXT-10178-202612-01";
+    if (date >= "2027-01-01" && date <= "2027-01-31") return "LJ-EXT-10178-202701-01";
+  }
+  if (/^(retail cleaning|recurring retail janitorial)$/.test(name) && date >= "2026-12-24" && date <= "2027-01-23") {
+    return "LJ-JAN-10178-261226-7B4E";
+  }
+  return null;
+}

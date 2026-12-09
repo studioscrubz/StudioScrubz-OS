@@ -7,6 +7,7 @@ import type {
 } from "@/types/job";
 
 import Link from "next/link";
+import { lululemonWorkOrder } from "@/lib/contractors/ljStorefront";
 import { LjWorkOrderFields } from "@/components/jobs/LjWorkOrderFields";
 import { isLjContractor } from "@/lib/email/ljDeliveryPolicy";
 import type { LjWorkOrder } from "@/lib/jobs/ljWorkOrder";
@@ -188,6 +189,7 @@ export function DirectJobModal({
   );
 
   const service = services.find((row) => row.id === serviceId) ?? null;
+  const matchedWorkOrder = requiresWorkOrder && service ? lululemonWorkOrder(property, service.service_name, date) : null;
   const isOtherCleaning = service?.service_code === "COM-OTHER" || service?.service_name === "Other Cleaning";
 
   const addons = useMemo(
@@ -300,7 +302,7 @@ export function DirectJobModal({
       );
     }
 
-    if (requiresWorkOrder && !reviewedOrder) {
+    if (requiresWorkOrder && !matchedWorkOrder && !reviewedOrder) {
       return setError("Attach and review the LJ work order before creating the job.");
     }
 
@@ -372,7 +374,9 @@ export function DirectJobModal({
         labor_hours: Math.max(0, laborHours),
         access_instructions: access.trim() || null,
         internal_notes: [
-          requiresWorkOrder && reviewedOrder && `LJ work order number: ${reviewedOrder.number}\n\n${reviewedOrder.notes}`,
+          requiresWorkOrder && (matchedWorkOrder
+            ? `LJ work order number: ${matchedWorkOrder}`
+            : reviewedOrder && `LJ work order number: ${reviewedOrder.number}\n\n${reviewedOrder.notes}`),
           notes.trim(),
         ].filter(Boolean).join("\n\n") || null,
         custom_scope_description: isOtherCleaning ? otherCleaningScope.trim() : null,
@@ -507,6 +511,7 @@ export function DirectJobModal({
                         );
 
                         setServiceId(event.target.value);
+                        setReviewedOrder(null);
                         setOtherCleaningScope("");
                         setAddonNames([]);
                         setAddonSelections([]);
@@ -563,7 +568,7 @@ export function DirectJobModal({
                       type="date"
                       className={input}
                       value={date}
-                      onChange={(event) => setDate(event.target.value)}
+                      onChange={(event) => { setDate(event.target.value); setReviewedOrder(null); }}
                     />
                   </Field>
 
@@ -779,8 +784,12 @@ export function DirectJobModal({
                 </Section>
               )}
 
-              {requiresWorkOrder && propertyId && <LjWorkOrderFields
-                key={`${clientId}:${propertyId}`}
+              {matchedWorkOrder && <Section title="LJ Work Order">
+                <p className="text-sm">Work order matched to this location, service, and date.</p>
+                <p className="mt-1 font-semibold">{matchedWorkOrder}</p>
+              </Section>}
+              {requiresWorkOrder && propertyId && !matchedWorkOrder && <LjWorkOrderFields
+                key={`${clientId}:${propertyId}:${serviceId}:${date}`}
                 onReview={setReviewedOrder}
               />}
 
@@ -835,7 +844,7 @@ export function DirectJobModal({
 
             <button
               type="button"
-              disabled={loading || saving || (requiresWorkOrder && !reviewedOrder)}
+              disabled={loading || saving || (requiresWorkOrder && !matchedWorkOrder && !reviewedOrder)}
               onClick={() => void submit()}
               className={primary}
             >
