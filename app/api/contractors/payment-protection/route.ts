@@ -83,10 +83,10 @@ export async function POST(request:Request){
  const {data,error}=await db.from("contractor_payment_agreements").update({partner_signer:signer,partner_signed_at:new Date().toISOString(),partner_user_id:null}).eq("company_id",companyId).eq("version",a.version).is("partner_signed_at",null).select("company_id").maybeSingle();
  if(error||!data){await db.storage.from("signed-agreements").remove([path]);throw error??new ContractorAccessError("Agreement changed.",409);}
  await audited(ctx,{companyId,type:"Returned Payment Agreement PDF Verified",detail:{version:a.version,storagePath:path,signer}});
- }else if(input.action==="hold"||input.action==="exception"){
+ }else if(input.action==="hold"||input.action==="exception"||input.action==="endException"){
  requireMaster(ctx);
  const reason=required(input.reason,"reason",1000);
- const patch=input.action==="hold"?{manual_hold:input.hold===true}:{exception_until:new Date(Date.now()+24*60*60*1000).toISOString(),exception_reason:reason};
+ const patch=input.action==="hold"?{manual_hold:input.hold===true,exception_until:null,exception_reason:null}:input.action==="endException"?{exception_until:null,exception_reason:null}:{exception_until:new Date(Date.now()+24*60*60*1000).toISOString(),exception_reason:reason};
  const {error}=await db.from("contractor_payment_controls").upsert({company_id:companyId,...patch,updated_by:ctx.userId,updated_at:new Date().toISOString()});
  if(error)throw error;
  await audited(ctx,{companyId,type:"Payment Control Updated",detail:{action:input.action,reason,...patch}});
