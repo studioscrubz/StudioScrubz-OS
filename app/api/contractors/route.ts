@@ -1,6 +1,7 @@
 import {contractorInvoiceAttachment} from "@/lib/email/contractorInvoiceAttachment";
 import {requirePaymentProtection} from "@/lib/contractors/paymentProtectionServer";
 import { isLjContractor } from "@/lib/email/ljDeliveryPolicy";
+import { LJ_STOREFRONT_SERVICE, ljStorefrontScope } from "@/lib/contractors/ljStorefront";
 import {contractorServiceScope,starbucksScope,type ContractorScopeCatalog} from "@/lib/contractors/scopeCatalog";
 import {contractorBookingFrequency} from "@/lib/contractors/bookingFrequency";
 import {bookingClientKind,bravaPayout} from "@/lib/contractors/bravaPayout";
@@ -346,9 +347,13 @@ async function list(ctx:ContractorContext,includeInvoiceTotals:boolean,includeSc
   documents:ctx.role==="Company Admin"?documents.data:(documents.data??[]).filter(x=>x.category!=="Tax"),
   jobs:jobs.data,invoices:invoices.data};
 }
-async function loadContractorJobOptions():Promise<ContractorJobOptions>{
+async function loadContractorJobOptions(companyName?: string | null):Promise<ContractorJobOptions>{
  const {services}=publicCatalog(await loadAuthoritativeCatalog());
- return {services:services.map(({name,division,addons})=>({name,division,addons:[...new Set(addons.map(addon=>addon.name))]}))};
+ const options: ContractorJobOptions["services"] = services.map(({name,division,addons})=>({name,division,addons:[...new Set(addons.map(addon=>addon.name))]}));
+ if(ljStorefrontScope(companyName,LJ_STOREFRONT_SERVICE)&&!options.some(option=>option.name===LJ_STOREFRONT_SERVICE&&option.division==="Commercial")){
+  options.push({name:LJ_STOREFRONT_SERVICE,division:"Commercial",addons:[]});
+ }
+ return {services:options};
 }
 function validatedSelections(value:unknown,available:readonly string[],label:string){
  if(!Array.isArray(value)||value.length>available.length||
@@ -438,7 +443,9 @@ export async function GET(request:Request){
   }
   if(view==="job-options"){
    requirePartner(ctx);
-   return noCache(await loadContractorJobOptions());
+   const {data:company,error}=await ctx.admin.from("contractor_companies").select("name").eq("id",ctx.companyId).single();
+   if(error)throw error;
+   return noCache(await loadContractorJobOptions(company?.name));
   }
   return noCache(await list(ctx,view==="dashboard",view==="scheduled-jobs"));
  }catch(error){return handleContractorError(error);}
@@ -631,7 +638,7 @@ export async function POST(request:Request){
     if(!scopeItems.length)throw new ContractorAccessError("Select at least one scope of work option.",400);
     if(!condition||!contractorPropertyConditions.some(option=>option===condition))
      throw new ContractorAccessError("Select a property condition.",400);
-    const {services}=await loadContractorJobOptions();
+    const {services}=await loadContractorJobOptions(scopedCompany?.name);
     const service=services.find(option=>option.division===type&&option.name===serviceType);
     if(!service)throw new ContractorAccessError("Select a service type for this property.",400);
     const addons=validatedSelections(input.addons??[],service.addons,"add-on");
@@ -651,6 +658,11 @@ export async function POST(request:Request){
      typeof input.frequency==="string"&&input.frequency.trim()&&"Frequency: "+input.frequency.trim().slice(0,80)]
      .filter(Boolean).join("\n");
     scope=roseChecklist+(details?"\n\n"+details:"");
+   }
+   const storefrontScope=type==="Commercial"?ljStorefrontScope(scopedCompany?.name,serviceType):null;
+   if(storefrontScope){
+    const notes=typeof input.scopeDetails==="string"?input.scopeDetails.trim().slice(0,2000):"";
+    scope=[storefrontScope,notes&&"Additional scope notes: "+notes].filter(Boolean).join("\n\n");
    }
    const defaultStarbucksScope=starbucksScope(scopedCompany?.name,propertyName,serviceType);
    if(defaultStarbucksScope&&type==="Commercial"&&(!manualEntry||typeof scope!=="string"||!scope.trim())){
