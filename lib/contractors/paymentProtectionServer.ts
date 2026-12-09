@@ -15,7 +15,7 @@ export async function paymentProtection(ctx:ContractorContext,companyId:string){
  const exception=Boolean(control.data?.exception_until&&new Date(control.data.exception_until)>new Date());
  const agreementRequired=bookingClientKind(company.data.name)!=="brava";
  const missingSignature=agreementRequired&&!agreement.data?.partner_signed_at;
- const blocked=Boolean(control.data?.manual_hold)||(!exception&&(missingSignature||overdue.length>0));
+ const blocked=!exception&&(Boolean(control.data?.manual_hold)||missingSignature||overdue.length>0);
  return {company:company.data,agreement:agreement.data,control:control.data,overdue,blocked,exception,agreementRequired};
 }
 export async function requirePaymentProtection(ctx:ContractorContext,companyId:string){
