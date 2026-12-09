@@ -10,6 +10,7 @@ import type {PropertyWithClient} from "@/types/property";
 import {bookingClientKind,bravaPayout} from "@/lib/contractors/bravaPayout";
 import {bravaScopeHeading} from "@/lib/contractors/bravaScope";
 import {parseRoseBooking} from "@/lib/contractors/roseBooking";
+import { LJ_STOREFRONT_SERVICE, LJ_STOREFRONT_SCOPE, ljStorefrontScope } from "@/lib/contractors/ljStorefront";
 import {contractorServiceScope,starbucksScope,isStarbucksLocation,type ContractorScopeCatalog} from "@/lib/contractors/scopeCatalog";
 import { notifyAttentionRefresh } from "@/lib/attentionEvents";
 import {useOperationalRealtime} from "@/components/realtime/OperationalRealtimeProvider";
@@ -173,8 +174,8 @@ export function ContractorManagement({view}: {view:ContractorView}){
  const submissionClient=submissionClients.find(company=>company.id===submissionClientId);
  const isBrava=submissionClient&&bookingClientKind(submissionClient.name)==="brava";
   const roseCatalog=submissionClient?.scope_catalog;
-  const manualServices=Array.from(new Set([...(isStarbucksLocation(submissionClient?.name,rosePreview?.propertyName)?["High-Dusting"]:[]),...locationScopes.map(entry=>entry.name),...(roseCatalog?.services?.length?roseCatalog.services:isBrava?["Standard Cleaning","Brazilian Deep Clean"]:submissionClient?.service_types?.length?submissionClient.service_types:submissionClient?.contractor_division==="Commercial"?["Commercial Cleaning"]:["Standard Cleaning","Deep Cleaning","Move-In / Move-Out Cleaning"])]));
-  const scopeForManualService=(service:string)=>starbucksScope(submissionClient?.name,rosePreview?.propertyName,service)??locationScopes.find(entry=>entry.name.toLowerCase()===service.toLowerCase())?.scope??"";
+  const manualServices=Array.from(new Set([...(isStarbucksLocation(submissionClient?.name,rosePreview?.propertyName)?["High-Dusting"]:[]),...locationScopes.map(entry=>entry.name),...(ljStorefrontScope(submissionClient?.name,LJ_STOREFRONT_SERVICE)?[LJ_STOREFRONT_SERVICE]:[]),...(roseCatalog?.services?.length?roseCatalog.services:isBrava?["Standard Cleaning","Brazilian Deep Clean"]:submissionClient?.service_types?.length?submissionClient.service_types:submissionClient?.contractor_division==="Commercial"?["Commercial Cleaning"]:["Standard Cleaning","Deep Cleaning","Move-In / Move-Out Cleaning"])]));
+  const scopeForManualService=(service:string)=>ljStorefrontScope(submissionClient?.name,service)??starbucksScope(submissionClient?.name,rosePreview?.propertyName,service)??locationScopes.find(entry=>entry.name.toLowerCase()===service.toLowerCase())?.scope??"";
  const savedClientId=data?.directory.find(entry=>entry.companyId===submissionClientId)?.clientId;
  useEffect(()=>{
   let active=true;
@@ -405,6 +406,11 @@ export function ContractorManagement({view}: {view:ContractorView}){
     {data?.documents.filter(d=>d.company_id===selectedCompany.id&&!d.opportunity_id).map(d=><a key={d.id} className="mr-3 text-sm text-[#143d1a] underline" href={`/api/contractors/files?id=${d.id}`}>{d.file_name} ({d.category})</a>)}
 
     <p>Status: <b>{selectedCompany.status}</b></p>
+    {ljStorefrontScope(selectedCompany.name,LJ_STOREFRONT_SERVICE)&&<details className="rounded-lg border p-3">
+      <summary className="cursor-pointer font-bold text-[#143d1a]">{LJ_STOREFRONT_SERVICE}</summary>
+      <p className="mt-2 text-xs">Lululemon #10178 · $75 per verified visit · Net 45 · Separate PDF invoice from janitorial billing. January 2027 work order LJ-EXT-10178-202701-01.</p>
+      <div className="mt-2 whitespace-pre-wrap text-xs">{LJ_STOREFRONT_SCOPE}</div>
+    </details>}
     {selectedCompany.scope_catalog&&<details className="rounded-lg border p-3">
       <summary className="cursor-pointer font-bold text-[#143d1a]">Rose Company — saved cleaning scope</summary>
       <p className="mt-2 text-xs text-neutral-600">Source: {selectedCompany.scope_catalog.source} · {selectedCompany.scope_catalog.version}. Included tasks and exclusions automatically populate new job opportunities.</p>
@@ -588,8 +594,11 @@ export function ContractorManagement({view}: {view:ContractorView}){
          {["One-Time","Weekly","Biweekly","Monthly","Multiple Days Per Week","Twice Monthly","Every 4 Weeks"].map(frequency=><option key={frequency}>{frequency}</option>)}
         </select>
        </label>}
+       {title==="Service and Add-Ons"&&ljStorefrontScope(submissionClient.name,LJ_STOREFRONT_SERVICE)&&<datalist id="lj-contractor-service-menu">
+        {manualServices.map(service=><option key={service} value={service}/>)}
+       </datalist>}
        {fields.filter(([key])=>!manualBrava||(key!=="frequency"&&key!=="serviceType")).map(([key,label,type,required])=><label className="block text-sm font-semibold" key={key}>{label}
-        <input className={input} type={type} required={required} step={type==="number"?"0.01":undefined}
+        <input className={input} type={type} required={required} step={type==="number"?"0.01":undefined} list={key==="serviceType"&&ljStorefrontScope(submissionClient.name,LJ_STOREFRONT_SERVICE)?"lj-contractor-service-menu":undefined}
          readOnly={key==="amount"&&listedPayout!==null}
          value={key==="amount"&&isBrava?(listedPayout?.toFixed(2)??rosePreview.amount):rosePreview[key]}
          onChange={event=>{
@@ -605,9 +614,9 @@ export function ContractorManagement({view}: {view:ContractorView}){
            setRosePreview({...rosePreview,serviceType:value,scope:contractorServiceScope(roseCatalog,value)??value});
           }else if(key==="propertyName"||key==="serviceType"){
            const next={...rosePreview,[key]:value};
-           const previous=starbucksScope(submissionClient.name,rosePreview.propertyName,rosePreview.serviceType);
-           const suggested=starbucksScope(submissionClient.name,next.propertyName,next.serviceType);
-           setRosePreview({...next,scope:suggested&&(!previous||!rosePreview.scope)?suggested:!suggested&&previous&&rosePreview.scope===previous?"":rosePreview.scope});
+           const previous=ljStorefrontScope(submissionClient.name,rosePreview.serviceType)??starbucksScope(submissionClient.name,rosePreview.propertyName,rosePreview.serviceType);
+           const suggested=ljStorefrontScope(submissionClient.name,next.serviceType)??starbucksScope(submissionClient.name,next.propertyName,next.serviceType);
+           setRosePreview({...next,scope:suggested&&(!previous||!rosePreview.scope||rosePreview.scope===previous)?suggested:!suggested&&previous&&rosePreview.scope===previous?"":rosePreview.scope});
           }else setRosePreview({...rosePreview,[key]:value});
          }}/>
        </label>)}

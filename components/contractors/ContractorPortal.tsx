@@ -1,6 +1,7 @@
 "use client";
 import {ContractorInsurance} from "./ContractorInsurance";
 import {PaymentProtection} from "@/components/contractors/PaymentProtection";
+import { ljStorefrontScope } from "@/lib/contractors/ljStorefront";
 import {contractorServiceScope,type ContractorScopeCatalog} from "@/lib/contractors/scopeCatalog";
 import { contractorPropertyConditions, contractorPropertyTypes, contractorScopeOptions, editableContractorRequestStatuses, type ContractorJobOptions, type ContractorPropertyType, type ContractorRequestOptions, type ContractorPropertyAddress } from "@/lib/contractors/jobOptions";
 import type { ContractorScheduledJob } from "@/lib/contractors/scheduledJobs";
@@ -104,6 +105,7 @@ export function ContractorPortal(){
  },[tab,requestedDate,editing?.id,bookingKey]);
  const availableServices=jobOptions?.services.filter(service=>service.division===contractorDivision)??[];
  const selectedService=availableServices.find(service=>service.name===serviceType);
+ const storefrontScope=ljStorefrontScope(data?.company.name,serviceType);
  const roseCatalog=data?.company.scope_catalog;
  const roseScope=roseCatalog?contractorServiceScope(roseCatalog,serviceType):null;
  const action=async(name:string,args:Record<string,unknown>)=>{
@@ -301,6 +303,10 @@ export function ContractorPortal(){
      </select></label>
      {jobOptionsError&&<div className="md:col-span-2"><p role="alert" className="mb-2 text-sm text-red-700">{jobOptionsError}</p><button type="button" className={secondary} onClick={()=>{setJobOptionsError("");setJobOptionsRetry(value=>value+1);}}>Retry loading options</button></div>}
      {jobOptions&&!availableServices.length&&<p className="text-sm text-neutral-600 md:col-span-2">No services are currently available for this property type.</p>}
+     {storefrontScope&&<details className="rounded-lg border p-3 md:col-span-2">
+      <summary className="cursor-pointer text-sm font-bold">Storefront scope of work</summary>
+      <div className="mt-2 whitespace-pre-wrap text-sm">{storefrontScope}</div>
+     </details>}
      <JobCheckboxes label="Scope of work" help="Select at least one area or task." options={contractorScopeOptions[propertyType]} value={scopeItems} set={setScopeItems}/>
      {!roseCatalog&&scopeItems.includes("Other")&&<label className="block text-sm font-bold md:col-span-2">Other scope details<textarea className={input} rows={2} required maxLength={2000} value={scopeDetails} onChange={e=>setScopeDetails(e.target.value)}/></label>}
      <JobCheckboxes label="Add-ons" help={selectedService?(selectedService.addons.length?"Select any additional services to request.":"No add-ons are available for this service."):"Select a service type to see its available add-ons."} options={selectedService?.addons??[]} value={addons} set={setAddons}/>
