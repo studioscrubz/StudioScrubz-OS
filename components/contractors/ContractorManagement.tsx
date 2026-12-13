@@ -11,7 +11,7 @@ import {bookingClientKind,bravaPayout} from "@/lib/contractors/bravaPayout";
 import {bravaScopeHeading} from "@/lib/contractors/bravaScope";
 import {LjWorkOrderFields} from "@/components/jobs/LjWorkOrderFields";
 import type {LjWorkOrder} from "@/lib/jobs/ljWorkOrder";
-import {parseRoseBooking} from "@/lib/contractors/roseBooking";
+import {bravaDispatchTemplate,parseRoseBooking} from "@/lib/contractors/roseBooking";
 import { LJ_STOREFRONT_SERVICE, LJ_STOREFRONT_SCOPE, ljStorefrontScope } from "@/lib/contractors/ljStorefront";
 import {contractorServiceScope,starbucksScope,isStarbucksLocation,type ContractorScopeCatalog} from "@/lib/contractors/scopeCatalog";
 import { notifyAttentionRefresh } from "@/lib/attentionEvents";
@@ -585,8 +585,9 @@ export function ContractorManagement({view}: {view:ContractorView}){
      </label>}
     </div>}
     {submissionClient&&!manualBrava&&<>
+    {isBrava&&!roseText.trim()&&<button type="button" className={secondary} onClick={()=>{setRoseText(bravaDispatchTemplate);setRosePreview(null);}}>Use BRAVA template</button>}
     <label className="block text-sm font-semibold">{submissionClient.name} booking text
-     <textarea className={input} rows={4} value={roseText} onChange={event=>{setRoseText(event.target.value);setRosePreview(null);}}/>
+     <textarea className={input} rows={isBrava?10:4} value={roseText} onChange={event=>{setRoseText(event.target.value);setRosePreview(null);}}/>
     </label>
     <button type="button" className={secondary} disabled={busy||!roseText.trim()} onClick={()=>{
      try{
