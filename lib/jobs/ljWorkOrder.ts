@@ -1,6 +1,6 @@
 export const workOrderNumberPattern = /^[A-Z0-9]+(?:-[A-Z0-9]+){2,}$/i;
 
-export type LjWorkOrder = { number: string; site: string; notes: string; address?: string; service?: string; date?: string; startTime?: string; duration?: number; rate?: number };
+export type LjWorkOrder = { number: string; site: string; notes: string; scope?: string; address?: string; service?: string; date?: string; startTime?: string; duration?: number; rate?: number };
 
 const sectionHeading = /^(?:ASSIGNMENT DETAILS|SERVICE REQUIREMENTS|CHECK.IN(?:, ACCESS)? & (?:COMPLETION|DOCUMENTATION & BILLING)|ATTENDANCE[^\n]*|SCHEDULE NOTES|BILLING & PAYMENT)\s*$/im;
 
@@ -25,16 +25,17 @@ export function parseLjWorkOrders(pages: string[]): LjWorkOrder[] {
       return match ? page.slice(match.index + match[0].length).split(sectionHeading)[0].trim() : "";
     };
     const dispatchNote = page.match(/^Dispatch note:\s*([^\n]+)/im)?.[1].trim();
+    const scope = section(/^SERVICE REQUIREMENTS[^\S\n]*$/im);
     const notes = [
       site,
       service,
       window && `Service window: ${window}`,
       rateText && `Work order rate: ${rateText}`,
-      section(/^SERVICE REQUIREMENTS[^\S\n]*$/im),
+      scope,
       section(/^CHECK.IN(?:, ACCESS)? & (?:COMPLETION|DOCUMENTATION & BILLING)[^\S\n]*$/im),
       dispatchNote && `Dispatch note: ${dispatchNote}`,
     ].filter(Boolean).join("\n\n");
-    return [{ number: number.toUpperCase(), site, notes, address, service, date, startTime, duration: duration || undefined, rate: charge ? Number(charge.replaceAll(",", "")) : undefined }];
+    return [{ number: number.toUpperCase(), site, notes, scope, address, service, date, startTime, duration: duration || undefined, rate: charge ? Number(charge.replaceAll(",", "")) : undefined }];
   }).filter((order, index, orders) => orders.findIndex((candidate) => candidate.number === order.number) === index);
 }
 

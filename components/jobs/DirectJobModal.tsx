@@ -8,9 +8,7 @@ import type {
 
 import Link from "next/link";
 import { lululemonWorkOrder } from "@/lib/contractors/ljStorefront";
-import { LjWorkOrderFields } from "@/components/jobs/LjWorkOrderFields";
 import { isLjContractor } from "@/lib/email/ljDeliveryPolicy";
-import type { LjWorkOrder } from "@/lib/jobs/ljWorkOrder";
 import { useEffect, useMemo, useState } from "react";
 import { CatalogAddonPicker } from "@/components/serviceCatalog/CatalogAddonPicker";
 import { useOperationalRealtime } from "@/components/realtime/OperationalRealtimeProvider";
@@ -77,9 +75,8 @@ export function DirectJobModal({
 
   const [access, setAccess] = useState("");
   const [notes, setNotes] = useState("");
-  const [reviewedOrder, setReviewedOrder] = useState<LjWorkOrder | null>(null);
   const client = clients.find((row) => row.id === clientId);
-  const requiresWorkOrder = Boolean(client && isLjContractor(clientName(client), client.email));
+  const isLJ = Boolean(client && isLjContractor(clientName(client), client.email));
   const [otherCleaningScope, setOtherCleaningScope] = useState("");
 
   const [overrideEnabled, setOverrideEnabled] = useState(false);
@@ -189,7 +186,7 @@ export function DirectJobModal({
   );
 
   const service = services.find((row) => row.id === serviceId) ?? null;
-  const matchedWorkOrder = requiresWorkOrder && service ? lululemonWorkOrder(property, service.service_name, date) : null;
+  const matchedWorkOrder = isLJ && service ? lululemonWorkOrder(property, service.service_name, date) : null;
   const isOtherCleaning = service?.service_code === "COM-OTHER" || service?.service_name === "Other Cleaning";
 
   const addons = useMemo(
@@ -258,7 +255,6 @@ export function DirectJobModal({
 
   function selectClient(value: string) {
     setClientId(value);
-    setReviewedOrder(null);
 
     const matches = properties.filter((row) => row.client_id === value);
 
@@ -272,7 +268,6 @@ export function DirectJobModal({
 
   function selectProperty(value: string) {
     setPropertyId(value);
-    setReviewedOrder(null);
     setServiceId("");
     setAddonNames([]);
     setAddonSelections([]);
@@ -281,42 +276,6 @@ export function DirectJobModal({
 
     const found = properties.find((row) => row.id === value);
     setAccess(found?.access_instructions ?? "");
-  }
-
-  function applyWorkOrder(order: LjWorkOrder | null) {
-    if (!order) { setReviewedOrder(null); return; }
-    const normalize = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, "");
-    const site = normalize(order.site);
-    const address = normalize(order.address ?? "");
-    const matchingSites = clientProperties.filter(candidate => {
-      const name = normalize(candidate.property_name ?? "");
-      const street = normalize(candidate.address);
-      return (site.length > 5 && name === site) || (street.length > 8 && address.startsWith(street));
-    });
-    const matchedProperty = matchingSites.length === 1 ? matchingSites[0] : null;
-    if (matchedProperty && matchedProperty.id !== propertyId) selectProperty(matchedProperty.id);
-    const targetProperty = matchedProperty ?? property;
-    const requestedService = order.service ?? "";
-    const serviceName = /high[ -]?dust/i.test(requestedService) ? "High-Dusting"
-      : /retail janitorial/i.test(requestedService) ? "Retail Cleaning" : requestedService;
-    const matchingServices = catalog?.services.filter(row =>
-      normalize(row.service_name) === normalize(serviceName) &&
-      (!targetProperty || row.division === "Both" || row.division === targetProperty.property_type)) ?? [];
-    if (matchingServices.length === 1) {
-      setServiceId(matchingServices[0].id);
-      setAddonNames([]);
-      setAddonSelections([]);
-    }
-    if (order.date) {
-      setDate(order.date);
-      if (order.startTime) setTime(order.startTime);
-      if (order.duration) setDuration(order.duration);
-    }
-    if (canOverridePrice && order.rate !== undefined && Number.isFinite(order.rate)) {
-      setOverrideEnabled(true);
-      setOverridePrice(order.rate.toFixed(2));
-    }
-    setReviewedOrder(order);
   }
 
   async function submit() {
@@ -338,9 +297,6 @@ export function DirectJobModal({
       );
     }
 
-    if (requiresWorkOrder && !matchedWorkOrder && !reviewedOrder) {
-      return setError("Attach and review the LJ work order before creating the job.");
-    }
 
     if (isOtherCleaning && !otherCleaningScope.trim()) {
       return setError("Enter the Service Description / Scope of Work for Other Cleaning.");
@@ -410,9 +366,7 @@ export function DirectJobModal({
         labor_hours: Math.max(0, laborHours),
         access_instructions: access.trim() || null,
         internal_notes: [
-          requiresWorkOrder && (reviewedOrder
-            ? [`LJ work order number: ${reviewedOrder.number}`, reviewedOrder.notes].filter(Boolean).join("\n\n")
-            : matchedWorkOrder && `LJ work order number: ${matchedWorkOrder}`),
+          matchedWorkOrder && `LJ work order number: ${matchedWorkOrder}`,
           notes.trim(),
         ].filter(Boolean).join("\n\n") || null,
         custom_scope_description: isOtherCleaning ? otherCleaningScope.trim() : null,
@@ -538,11 +492,6 @@ export function DirectJobModal({
                 <p className="text-sm">Work order matched to this location, service, and date.</p>
                 <p className="mt-1 font-semibold">{matchedWorkOrder}</p>
               </Section>}
-              {requiresWorkOrder && <LjWorkOrderFields
-                key={clientId}
-                onReview={applyWorkOrder}
-                reviewed={Boolean(reviewedOrder)}
-              />}
 
               <Section title="Service and Add-Ons">
                 <div className="grid gap-4 sm:grid-cols-2">
@@ -557,7 +506,6 @@ export function DirectJobModal({
                         );
 
                         setServiceId(event.target.value);
-                        setReviewedOrder(null);
                         setOtherCleaningScope("");
                         setAddonNames([]);
                         setAddonSelections([]);
@@ -881,7 +829,7 @@ export function DirectJobModal({
 
             <button
               type="button"
-              disabled={loading || saving || (requiresWorkOrder && !matchedWorkOrder && !reviewedOrder)}
+              disabled={loading || saving}
               onClick={() => void submit()}
               className={primary}
             >

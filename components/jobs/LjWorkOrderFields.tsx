@@ -21,7 +21,7 @@ export function LjWorkOrderFields({ onReview, reviewed }: { onReview: (order: Lj
 
   function select(order?: LjWorkOrder) {
     setNumber(order?.number ?? "");
-    setNotes(order?.notes ?? "");
+    setNotes(order?.notes.slice(0, 5000) ?? "");
     setSelectedOrder(order);
     resetReview();
   }
@@ -41,17 +41,16 @@ export function LjWorkOrderFields({ onReview, reviewed }: { onReview: (order: Lj
       const isJpeg = header[0] === 0xff && header[1] === 0xd8 && header[2] === 0xff;
       if (!isPdf && !isJpeg) throw new Error("Choose a valid PDF or JPEG work order.");
       if (current !== request.current) return;
-      if (isJpeg) setFileName(file.name);
+      setFileName(file.name);
       const found = isJpeg
         ? await import("@/lib/jobs/readLjWorkOrderJpeg").then(module => module.readLjWorkOrderJpeg(file))
         : await import("@/lib/jobs/readLjWorkOrderPdf").then(module => module.readLjWorkOrderPdf(file));
       if (current !== request.current) return;
-      setFileName(file.name);
       setOrders(found);
       if (found.length === 1) select(found[0]);
       if (!found.length) setError("No work order number was recognized. Enter it from the document.");
     } catch (cause) {
-      if (current === request.current) setError(cause instanceof Error ? cause.message : "The PDF could not be read.");
+      if (current === request.current) setError(cause instanceof Error ? cause.message : "The work order could not be read.");
     } finally {
       if (current === request.current) setBusy(false);
     }
@@ -78,13 +77,13 @@ export function LjWorkOrderFields({ onReview, reviewed }: { onReview: (order: Lj
           <input className={input} value={number} maxLength={80} onChange={(event) => { setNumber(event.target.value); resetReview(); }}/>
         </label>
         <label className="block text-sm font-semibold">Internal job notes from work order
-          <textarea className={`${input} min-h-32`} maxLength={12000} value={notes} onChange={(event) => { setNotes(event.target.value); resetReview(); }}/>
+          <textarea className={`${input} min-h-32`} maxLength={5000} value={notes} onChange={(event) => { setNotes(event.target.value); resetReview(); }}/>
         </label>
         <label className="flex items-center gap-2 text-sm font-semibold">
           <input type="checkbox" checked={reviewed} disabled={!canReview} onChange={(event) => {
             onReview(event.target.checked ? { ...selectedOrder, number: number.trim().toUpperCase(), site: selectedOrder?.site ?? "", notes: notes.trim() } : null);
           }}/>
-          Use this work order to fill in the job. Review the populated fields before saving.
+          Use this work order to fill in the opportunity. Review the populated fields before submitting.
         </label>
       </>}
     </div>}

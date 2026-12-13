@@ -9,6 +9,8 @@ import {getProperties} from "@/lib/services/properties";
 import type {PropertyWithClient} from "@/types/property";
 import {bookingClientKind,bravaPayout} from "@/lib/contractors/bravaPayout";
 import {bravaScopeHeading} from "@/lib/contractors/bravaScope";
+import {LjWorkOrderFields} from "@/components/jobs/LjWorkOrderFields";
+import type {LjWorkOrder} from "@/lib/jobs/ljWorkOrder";
 import {parseRoseBooking} from "@/lib/contractors/roseBooking";
 import { LJ_STOREFRONT_SERVICE, LJ_STOREFRONT_SCOPE, ljStorefrontScope } from "@/lib/contractors/ljStorefront";
 import {contractorServiceScope,starbucksScope,isStarbucksLocation,type ContractorScopeCatalog} from "@/lib/contractors/scopeCatalog";
@@ -23,7 +25,7 @@ import {hasPermission} from "@/lib/auth/permissions";
 import {ContractorJobAssignment} from "@/components/contractors/ContractorJobAssignment";
 type Company={contractor_division:"Residential"|"Commercial";id:string;minimum_crew_size?:number;contractor_code:string;name:string;contact_email:string;billing_email?:string|null;agreements_email?:string|null;operations_email?:string|null;contact_name:string;phone:string|null;status:string;payment_terms:string|null;internal_notes:string|null;territories:string[];service_types:string[];scope_catalog?:ContractorScopeCatalog|null;proposed_rates:Record<string,unknown>;negotiated_rates:Record<string,unknown>;assigned_manager_id:string|null};
 type DirectoryEntry={clientId:string;companyId:string;name:string;contactName:string;email:string|null;phone:string|null;portalStatus:string};
-type Opportunity={id:string;created_at:string;request_property_id?:string|null;request_options?:{address?:{street:string;line2:string;city:string;state:string;zip:string};bookingFrequency?:string};bedrooms?:number|null;bathrooms?:number|null;submitted_by?:string|null;external_reference?:string|null;opportunity_number:string;company_id:string;manager_id?:string|null;service_type:string;property_address:string;property_name:string|null;property_condition:string|null;scope_of_work:string;requested_date:string;proposed_amount:number;agreed_amount:number|null;final_scope:string|null;status:string;partner_confirmed_at:string|null;linked_job_id:string|null;quality_approved_at?:string|null};
+type Opportunity={id:string;created_at:string;request_property_id?:string|null;request_options?:{address?:{street:string;line2:string;city:string;state:string;zip:string};bookingFrequency?:string};bedrooms?:number|null;bathrooms?:number|null;submitted_by?:string|null;external_reference?:string|null;opportunity_number:string;company_id:string;manager_id?:string|null;service_type:string;property_address:string;property_name:string|null;property_condition:string|null;scope_of_work:string;special_instructions?:string|null;requested_date:string;proposed_amount:number;agreed_amount:number|null;final_scope:string|null;status:string;partner_confirmed_at:string|null;linked_job_id:string|null;quality_approved_at?:string|null};
 type Offer={id:string;opportunity_id:string;offered_by_side:string;amount:number;scope_text:string;created_at:string};
 type Message={id:string;company_id:string;partner_user_id:string;read_at:string|null;opportunity_id:string|null;sender_side:string;body:string;created_at:string};
 type Assessment={opportunity_id:string;updated_at:string;minimum_price:number|null;projected_margin:number|null;cost_complete:boolean;override_approved_by:string|null;override_reason:string|null;projection:Record<string,unknown>};
@@ -67,6 +69,8 @@ export function ContractorManagement({view}: {view:ContractorView}){
  const [submissionPropertyType,setSubmissionPropertyType]=useState("Residential");
  const [roseText,setRoseText]=useState("");
  const [manualBrava,setManualBrava]=useState(false);
+ const [uploadLjWorkOrder,setUploadLjWorkOrder]=useState(false);
+ const [reviewedWorkOrder,setReviewedWorkOrder]=useState<LjWorkOrder|null>(null);
  const [savedProperties,setSavedProperties]=useState<PropertyWithClient[]>([]);
  const [savedBuilding,setSavedBuilding]=useState("");
  const [selectedScopePropertyId,setSelectedScopePropertyId]=useState("");
@@ -172,9 +176,35 @@ export function ContractorManagement({view}: {view:ContractorView}){
  const companies=data?.companies??[],allOpportunities=data?.opportunities??[];
  const submissionClients=companies.filter(company=>["Active","Pending"].includes(company.status));
  const submissionClient=submissionClients.find(company=>company.id===submissionClientId);
+ const isLJ=submissionClient?.name.trim().toLowerCase()==="lj facility services llc";
+ function applyLjWorkOrder(order:LjWorkOrder|null){
+  setReviewedWorkOrder(order);
+  if(!order)return;
+  const rawAddress=order.address??"";
+  const streetStart=rawAddress.search(/(?:^|,\s*)(?=\d+\s)/);
+  const address=streetStart<0?"":rawAddress.slice(streetStart).replace(/^,\s*/,"");
+  const site=order.site===rawAddress
+   ?rawAddress.slice(0,streetStart<0?rawAddress.length:streetStart).trim()
+   :order.site;
+  const property=address?undefined:savedProperties.find(row=>row.property_name?.trim().toLowerCase()===site.toLowerCase());
+  const service=order.service??"";
+  const serviceType=/high[ -]?dust/i.test(service)?"High-Dusting":/retail janitorial/i.test(service)?"Retail Cleaning":service;
+  const preview=parseRoseBooking(`Customer: ${site}\nAddress: ${address}`);
+  const crewSize=submissionClient?.minimum_crew_size??1;
+  setRosePreview({...preview,
+   ...(property?{address:property.address,addressLine2:property.address_line_2??"",city:property.city??"",state:property.state??"",zip:property.zip??"",access:property.access_instructions??""}:{}),
+   serviceType,
+   scope:ljStorefrontScope(submissionClient?.name,serviceType)??starbucksScope(submissionClient?.name,site,serviceType)??order.scope??"",
+   requestedDate:order.date??"",
+   requestedTime:order.startTime??"",
+   estimatedHours:order.duration===undefined?"":String(order.duration*crewSize),
+   amount:order.rate?.toFixed(2)??"",
+  });
+  setError("");
+ }
  const isBrava=submissionClient&&bookingClientKind(submissionClient.name)==="brava";
   const roseCatalog=submissionClient?.scope_catalog;
-  const manualServices=Array.from(new Set([...(isStarbucksLocation(submissionClient?.name,rosePreview?.propertyName)?["High-Dusting"]:[]),...locationScopes.map(entry=>entry.name),...(ljStorefrontScope(submissionClient?.name,LJ_STOREFRONT_SERVICE)?[LJ_STOREFRONT_SERVICE]:[]),...(roseCatalog?.services?.length?roseCatalog.services:isBrava?["Standard Cleaning","Brazilian Deep Clean"]:submissionClient?.service_types?.length?submissionClient.service_types:submissionClient?.contractor_division==="Commercial"?["Commercial Cleaning"]:["Standard Cleaning","Deep Cleaning","Move-In / Move-Out Cleaning"])]));
+  const manualServices=Array.from(new Set([...(isStarbucksLocation(submissionClient?.name,rosePreview?.propertyName)?["High-Dusting"]:[]),...(uploadLjWorkOrder&&rosePreview?.serviceType?[rosePreview.serviceType]:[]),...locationScopes.map(entry=>entry.name),...(ljStorefrontScope(submissionClient?.name,LJ_STOREFRONT_SERVICE)?[LJ_STOREFRONT_SERVICE]:[]),...(roseCatalog?.services?.length?roseCatalog.services:isBrava?["Standard Cleaning","Brazilian Deep Clean"]:submissionClient?.service_types?.length?submissionClient.service_types:submissionClient?.contractor_division==="Commercial"?["Commercial Cleaning"]:["Standard Cleaning","Deep Cleaning","Move-In / Move-Out Cleaning"])]));
   const scopeForManualService=(service:string)=>ljStorefrontScope(submissionClient?.name,service)??starbucksScope(submissionClient?.name,rosePreview?.propertyName,service)??locationScopes.find(entry=>entry.name.toLowerCase()===service.toLowerCase())?.scope??"";
  const savedClientId=data?.directory.find(entry=>entry.companyId===submissionClientId)?.clientId;
  useEffect(()=>{
@@ -464,7 +494,11 @@ export function ContractorManagement({view}: {view:ContractorView}){
    {view==="jobs"&&actionQueue}
    {view==="jobs"&&<ContractorCalendar scheduledJobIds={calendarJobIds} scheduledClientIds={calendarClientIds} initialDate={scheduledJobs[0]?.scheduled_date}/>}
    {view==="opportunities"&&canManagePortalAccess&&<>
-    <button type="button" className={button} onClick={()=>{setError("");submissionDialog.current?.showModal();}}>Submit Job Details</button>
+    <button type="button" className={button} onClick={()=>{
+     setError("");
+     if(isLJ&&!rosePreview){setUploadLjWorkOrder(true);setManualBrava(true);}
+     submissionDialog.current?.showModal();
+    }}>Submit Job Details</button>
     <dialog ref={submissionDialog} aria-labelledby="opportunity-submission-title"
      className="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-4xl overflow-y-auto rounded-2xl bg-white text-neutral-800 shadow-2xl backdrop:bg-[#07190a]/65">
      <header className="sticky top-0 z-10 flex items-center justify-between border-b bg-white px-5 py-4 sm:px-6">
@@ -477,10 +511,15 @@ export function ContractorManagement({view}: {view:ContractorView}){
      <div className="space-y-3">
     <label className="block text-sm font-semibold">Client
      <select className={input} value={submissionClientId} disabled={busy} onChange={event=>{
+      const company=submissionClients.find(row=>row.id===event.target.value);
+      const upload=company?.name.trim().toLowerCase()==="lj facility services llc";
       setSubmissionClientId(event.target.value);
-      setSubmissionPropertyType("Residential");
+      setSubmissionPropertyType(company?.contractor_division??"Residential");
+      setUploadLjWorkOrder(upload);
+      setReviewedWorkOrder(null);
+      setSavedBuilding("");
       setSelectedScopePropertyId("");setLocationScopes([]);
-      setManualBrava(false);
+      setManualBrava(upload);
       setRoseText("");
       setRosePreview(null);
      }}>
@@ -488,19 +527,25 @@ export function ContractorManagement({view}: {view:ContractorView}){
       {submissionClients.map(company=><option key={company.id} value={company.id} disabled={company.status!=="Active"}>{company.name}{company.status!=="Active"?" (activate in Contractors)":""}</option>)}
      </select>
     </label>
-    {submissionClient&&!isBrava&&<label className="block text-sm font-semibold">Property type<select className={input} value={submissionPropertyType} onChange={event=>setSubmissionPropertyType(event.target.value)}><option>Residential</option><option>Commercial</option></select></label>}
+    {submissionClient&&!isBrava&&!isLJ&&<label className="block text-sm font-semibold">Property type<select className={input} value={submissionPropertyType} onChange={event=>setSubmissionPropertyType(event.target.value)}><option>Residential</option><option>Commercial</option></select></label>}
     {submissionClient&&<div className="flex flex-wrap gap-2">
-     <button type="button" className={secondary} aria-pressed={!manualBrava} onClick={()=>{setManualBrava(false);setRosePreview(null);setSelectedScopePropertyId("");setLocationScopes([]);}}>Paste dispatch</button>
-     <button type="button" className={secondary} aria-pressed={manualBrava} onClick={()=>{setManualBrava(true);setSelectedScopePropertyId("");setLocationScopes([]);setRosePreview({...parseRoseBooking("Customer:","brava"),serviceType:"",scope:""});}}>Enter manually</button>
+     {isLJ&&<button type="button" className={secondary} aria-pressed={uploadLjWorkOrder} onClick={()=>{
+      setUploadLjWorkOrder(true);setReviewedWorkOrder(null);setManualBrava(true);setRosePreview(null);
+      setSavedBuilding("");setSelectedScopePropertyId("");setLocationScopes([]);
+     }}>Upload Work Order</button>}
+     <button type="button" className={secondary} aria-pressed={!manualBrava} onClick={()=>{setUploadLjWorkOrder(false);setReviewedWorkOrder(null);setManualBrava(false);setRosePreview(null);setSelectedScopePropertyId("");setLocationScopes([]);}}>Paste dispatch</button>
+     <button type="button" className={secondary} aria-pressed={manualBrava&&!uploadLjWorkOrder} onClick={()=>{setUploadLjWorkOrder(false);setReviewedWorkOrder(null);setManualBrava(true);setSelectedScopePropertyId("");setLocationScopes([]);setRosePreview({...parseRoseBooking("Customer:","brava"),serviceType:"",scope:""});}}>Enter manually</button>
     </div>}
-    {submissionClient&&!isBrava&&manualBrava&&<label className="block text-sm font-semibold">Saved property / service address
+    {isLJ&&uploadLjWorkOrder&&<LjWorkOrderFields onReview={applyLjWorkOrder} reviewed={Boolean(reviewedWorkOrder)}/>}
+    {submissionClient&&!isBrava&&manualBrava&&(!uploadLjWorkOrder||reviewedWorkOrder)&&<label className="block text-sm font-semibold">Saved property / service address
      <select className={input} value={savedBuilding} onChange={event=>{
       const property=savedProperties.find(row=>row.id===event.target.value);
       setSavedBuilding(event.target.value);
       setSelectedScopePropertyId(property?.id??"");setLocationScopes([]);
       if(property)setSubmissionPropertyType(property.property_type);
       setRosePreview(current=>({...current??parseRoseBooking("Customer:"),
-       propertyName:property?.property_name??"",serviceType:"",scope:"",address:property?.address??"",
+       propertyName:property?.property_name??"",serviceType:uploadLjWorkOrder?current?.serviceType??"":"",
+       scope:uploadLjWorkOrder?current?.scope??"":"",address:property?.address??"",
        addressLine2:property?.address_line_2??"",city:property?.city??"",state:property?.state??"",
        zip:property?.zip??"",bedrooms:String(property?.bedrooms??""),bathrooms:String(property?.bathrooms??""),
        access:property?.access_instructions??""}));
@@ -554,10 +599,12 @@ export function ContractorManagement({view}: {view:ContractorView}){
     </>}
     </div>
     </Panel>
-    {submissionClient&&rosePreview&&<form className="space-y-5" onSubmit={async event=>{
+    {submissionClient&&rosePreview&&(!uploadLjWorkOrder||reviewedWorkOrder)&&<form className="space-y-5" onSubmit={async event=>{
      event.preventDefault();
-     const result=await run(manualBrava?(isBrava?"createBravaOpportunity":"createContractorOpportunity"):isBrava?"importBravaBooking":bookingClientKind(submissionClient.name)==="rose"?"importRoseBooking":"importContractorBooking",{...rosePreview,companyId:submissionClient.id,propertyType:isBrava?"Residential":submissionPropertyType,instructions:rosePreview.pets.trim()?`Pets: ${rosePreview.pets.trim()}`:null});
-     if(result){setRoseText("");setRosePreview(null);submissionDialog.current?.close();setOpportunityId(result.opportunity.id);}
+     const result=await run(manualBrava?(isBrava?"createBravaOpportunity":"createContractorOpportunity"):isBrava?"importBravaBooking":bookingClientKind(submissionClient.name)==="rose"?"importRoseBooking":"importContractorBooking",{...rosePreview,companyId:submissionClient.id,propertyType:isBrava?"Residential":submissionPropertyType,workOrderNumber:reviewedWorkOrder?.number,
+      cleaners:reviewedWorkOrder?submissionClient.minimum_crew_size:undefined,
+      instructions:[rosePreview.pets.trim()&&`Pets: ${rosePreview.pets.trim()}`,reviewedWorkOrder?.notes].filter(Boolean).join("\n\n")||null});
+     if(result){setRoseText("");setRosePreview(null);setReviewedWorkOrder(null);setUploadLjWorkOrder(false);setSavedBuilding("");setSelectedScopePropertyId("");setLocationScopes([]);submissionDialog.current?.close();setOpportunityId(result.opportunity.id);}
     }}>
      {([
       ["Client and Service Location", [
@@ -677,6 +724,7 @@ export function ContractorManagement({view}: {view:ContractorView}){
          amount:Number(selected.agreed_amount??selected.proposed_amount),scope:selected.final_scope??selected.scope_of_work});
       }}>Record contractor text confirmation</button>}
 
+     {companies.find(company=>company.id===selected.company_id)?.name.trim().toLowerCase()==="lj facility services llc"&&selected.special_instructions&&<p className="whitespace-pre-line"><b>Job notes</b><br/>{selected.special_instructions}</p>}
      {selected.property_condition&&<p><b>Property condition:</b> {selected.property_condition}</p>}
      <p className="whitespace-pre-line"><b>Scope:</b> {selected.final_scope??selected.scope_of_work}</p>
      {job&&<p><b>Linked operational job:</b> {job.status} · {job.scheduled_date||"Schedule pending"} <Link className="text-[#143d1a] underline" href="/jobs">Open Jobs</Link></p>}
