@@ -97,7 +97,6 @@ export function ContractorManagement({view}: {view:ContractorView}){
  const [reviewReason,setReviewReason]=useState(""),[cleaners,setCleaners]=useState(2),[hours,setHours]=useState(4);
  const [roundTripMiles,setRoundTripMiles]=useState(""),[roundTripMinutes,setRoundTripMinutes]=useState("");
  const [supplies,setSupplies]=useState("0"),[equipment,setEquipment]=useState("0"),[overhead,setOverhead]=useState("0");
- const [attachment,setAttachment]=useState<File|null>(null);
  const [contactMethod,setContactMethod]=useState("Phone"),[contactOutcome,setContactOutcome]=useState(""),[contactNotes,setContactNotes]=useState("");
  const [followupNote,setFollowupNote]=useState(""),[followupDue,setFollowupDue]=useState("");
  const refreshSequence=useRef(0);
@@ -790,16 +789,7 @@ export function ContractorManagement({view}: {view:ContractorView}){
       <button className={secondary} disabled={busy||reviewReason.trim().length<8} onClick={()=>void run("requestReschedule",{opportunityId:selected.id,reason:reviewReason})}>Log reschedule request</button>
       <button className={secondary} disabled={busy||reviewReason.trim().length<8} onClick={()=>void run("disputeOpportunity",{opportunityId:selected.id,reason:reviewReason})}>Record dispute</button></div>
     </div></div>
-    <h3 className="mt-5 font-bold">Scope documents and photos</h3>
-    <div className="mt-2 flex flex-wrap items-center gap-2"><input type="file" accept=".pdf,image/png,image/jpeg,image/webp" onChange={e=>setAttachment(e.target.files?.[0]??null)}/>
-    <button type="button" className={secondary} disabled={!attachment||busy} onClick={async()=>{
-     if(!attachment)return;setBusy(true);setError("");
-     try{const form=new FormData();form.set("file",attachment);form.set("companyId",selected.company_id);
-      form.set("opportunityId",selected.id);form.set("category",attachment.type.startsWith("image/")?"Photo":"Scope");
-      const res=await fetch("/api/contractors/files",{method:"POST",body:form});const result=await res.json();
-      if(!res.ok)throw new Error(result.error||"Upload failed");await refresh();setAttachment(null);setNotice("Attachment uploaded.");
-     }catch(e){setError(e instanceof Error?e.message:"Upload failed");}finally{setBusy(false);}
-    }}>Upload attachment</button></div>
+    <ScopeAttachmentUpload key={selected.id} opportunityId={selected.id} companyId={selected.company_id} refresh={refresh}/>
     {data?.documents.filter(x=>x.opportunity_id===selected.id).map(x=><a key={x.id} className="mr-2 mt-2 text-sm text-[#143d1a] underline" href={`/api/contractors/files?id=${x.id}`}>{x.file_name}</a>)}
    </Panel></div>}
   </>}
@@ -853,4 +843,63 @@ function OpportunityTable({rows,companies,select}:{rows:Opportunity[];companies:
    ?<button type="button" className="ml-2 font-bold text-[#143d1a] underline" aria-label={`Review ${o.opportunity_number}`} onClick={()=>select(o.id)}>Review</button>
    :<Link className="ml-2 font-bold text-[#143d1a] underline" href={`/contractors/${matchesOpportunityView(o,"opportunities")?"opportunities":"jobs"}?opportunityId=${encodeURIComponent(o.id)}`}>Review</Link>}{o.property_name&&<span className="block">{o.property_name}</span>}</td><td className="p-3">{companies.find(x=>x.id===o.company_id)?.name}</td><td className="p-3">{o.service_type}</td><td className="p-3">{o.requested_date}</td><td className="p-3">{o.status}</td><td className="p-3">{currency(o.agreed_amount??o.proposed_amount)}</td></tr>)}</tbody></table>
  {!rows.length&&<p className="p-5 text-sm text-neutral-500">No opportunities match these filters.</p>}</div>
+}
+
+function ScopeAttachmentUpload({ companyId, opportunityId, refresh }: {
+ companyId: string;
+ opportunityId: string;
+ refresh: () => Promise<void>;
+}) {
+ const picker = useRef<HTMLInputElement>(null);
+ const [uploading, setUploading] = useState(false);
+ const [error, setError] = useState("");
+ const [notice, setNotice] = useState("");
+
+ async function upload(file: File) {
+  setUploading(true);
+  setError("");
+  setNotice("");
+  try {
+   const maxBytes = 4 * 1024 * 1024;
+   const attachment = file.size > maxBytes && file.type.startsWith("image/")
+    ? await import("@/lib/services/photoStorage").then(module => module.prepareOperationalPhoto(file)).catch(() => file)
+    : file;
+   if (!attachment.size || attachment.size > maxBytes) {
+    throw new Error("Choose a PDF or photo up to 4 MB.");
+   }
+
+   const form = new FormData();
+   form.set("file", attachment);
+   form.set("companyId", companyId);
+   form.set("opportunityId", opportunityId);
+   form.set("category", attachment.type.startsWith("image/") ? "Photo" : "Scope");
+   const response = await fetch("/api/contractors/files", { method: "POST", body: form });
+   const result = await response.json().catch(() => null);
+   if (!response.ok || !result?.documentId) {
+    throw new Error(result?.error || "The attachment could not be uploaded. Try again.");
+   }
+   setNotice(`${file.name} uploaded.`);
+   await refresh().catch(() => setNotice(`${file.name} uploaded. Reopen the opportunity to see the attachment.`));
+  } catch (cause) {
+   setError(cause instanceof Error ? cause.message : "The attachment could not be uploaded. Try again.");
+  } finally {
+   setUploading(false);
+  }
+ }
+
+ return <section className="mt-5 space-y-2">
+  <h3 className="font-bold">Scope documents and photos</h3>
+  <input ref={picker} type="file" hidden accept=".pdf,.png,.jpg,.jpeg,.webp,application/pdf,image/png,image/jpeg,image/webp"
+   onChange={event => {
+    const file = event.currentTarget.files?.[0];
+    event.currentTarget.value = "";
+    if (file) void upload(file);
+   }}/>
+  <button type="button" className={secondary} disabled={uploading} onClick={() => picker.current?.click()}>
+   {uploading ? "Uploading…" : "Upload attachment"}
+  </button>
+  <p className="text-xs text-neutral-600">PDF, PNG, JPEG or WebP, up to 4 MB per attachment.</p>
+  {error && <p role="alert" className="text-sm text-red-800">{error}</p>}
+  {notice && <p role="status" className="text-sm text-[#143d1a]">{notice}</p>}
+ </section>;
 }

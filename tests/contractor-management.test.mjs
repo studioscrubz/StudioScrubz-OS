@@ -62,7 +62,9 @@ test("existing employee roles do not inherit contractor access, and external por
 });
 test("attachments require exact file signatures, private storage and authorized downloads",()=>{
  assert.match(files,/const BUCKET="contractor-private"/);
- assert.match(files,/magic\(bytes,uploaded\.type\)/);
+ assert.match(files,/Object\.keys\(mimes\)\.find\(type=>magic\(bytes,type\)\)/);
+ assert.match(files,/Object\.hasOwn\(mimes,uploaded\.type\)&&uploaded\.type!==mime/);
+ assert.match(files,/contentType:mime/);
  assert.match(files,/download\(document\.storage_path\)/);
  assert.match(files,/document\.company_id!==ctx\.companyId/);
  assert.match(files,/\.eq\("company_id",companyId\)/);
