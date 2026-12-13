@@ -283,6 +283,42 @@ export function DirectJobModal({
     setAccess(found?.access_instructions ?? "");
   }
 
+  function applyWorkOrder(order: LjWorkOrder | null) {
+    if (!order) { setReviewedOrder(null); return; }
+    const normalize = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, "");
+    const site = normalize(order.site);
+    const address = normalize(order.address ?? "");
+    const matchingSites = clientProperties.filter(candidate => {
+      const name = normalize(candidate.property_name ?? "");
+      const street = normalize(candidate.address);
+      return (site.length > 5 && name === site) || (street.length > 8 && address.startsWith(street));
+    });
+    const matchedProperty = matchingSites.length === 1 ? matchingSites[0] : null;
+    if (matchedProperty && matchedProperty.id !== propertyId) selectProperty(matchedProperty.id);
+    const targetProperty = matchedProperty ?? property;
+    const requestedService = order.service ?? "";
+    const serviceName = /high[ -]?dust/i.test(requestedService) ? "High-Dusting"
+      : /retail janitorial/i.test(requestedService) ? "Retail Cleaning" : requestedService;
+    const matchingServices = catalog?.services.filter(row =>
+      normalize(row.service_name) === normalize(serviceName) &&
+      (!targetProperty || row.division === "Both" || row.division === targetProperty.property_type)) ?? [];
+    if (matchingServices.length === 1) {
+      setServiceId(matchingServices[0].id);
+      setAddonNames([]);
+      setAddonSelections([]);
+    }
+    if (order.date) {
+      setDate(order.date);
+      if (order.startTime) setTime(order.startTime);
+      if (order.duration) setDuration(order.duration);
+    }
+    if (canOverridePrice && order.rate !== undefined && Number.isFinite(order.rate)) {
+      setOverrideEnabled(true);
+      setOverridePrice(order.rate.toFixed(2));
+    }
+    setReviewedOrder(order);
+  }
+
   async function submit() {
     if (!clientId) {
       return setError("Select an existing Client.");
@@ -374,9 +410,9 @@ export function DirectJobModal({
         labor_hours: Math.max(0, laborHours),
         access_instructions: access.trim() || null,
         internal_notes: [
-          requiresWorkOrder && (matchedWorkOrder
-            ? `LJ work order number: ${matchedWorkOrder}`
-            : reviewedOrder && `LJ work order number: ${reviewedOrder.number}\n\n${reviewedOrder.notes}`),
+          requiresWorkOrder && (reviewedOrder
+            ? [`LJ work order number: ${reviewedOrder.number}`, reviewedOrder.notes].filter(Boolean).join("\n\n")
+            : matchedWorkOrder && `LJ work order number: ${matchedWorkOrder}`),
           notes.trim(),
         ].filter(Boolean).join("\n\n") || null,
         custom_scope_description: isOtherCleaning ? otherCleaningScope.trim() : null,
@@ -498,6 +534,16 @@ export function DirectJobModal({
                 </div>
               </Section>
 
+              {matchedWorkOrder && <Section title="LJ Work Order">
+                <p className="text-sm">Work order matched to this location, service, and date.</p>
+                <p className="mt-1 font-semibold">{matchedWorkOrder}</p>
+              </Section>}
+              {requiresWorkOrder && <LjWorkOrderFields
+                key={clientId}
+                onReview={applyWorkOrder}
+                reviewed={Boolean(reviewedOrder)}
+              />}
+
               <Section title="Service and Add-Ons">
                 <div className="grid gap-4 sm:grid-cols-2">
                   <Field label="Service" required>
@@ -568,7 +614,7 @@ export function DirectJobModal({
                       type="date"
                       className={input}
                       value={date}
-                      onChange={(event) => { setDate(event.target.value); setReviewedOrder(null); }}
+                      onChange={(event) => setDate(event.target.value)}
                     />
                   </Field>
 
@@ -783,15 +829,6 @@ export function DirectJobModal({
                   </Field>
                 </Section>
               )}
-
-              {matchedWorkOrder && <Section title="LJ Work Order">
-                <p className="text-sm">Work order matched to this location, service, and date.</p>
-                <p className="mt-1 font-semibold">{matchedWorkOrder}</p>
-              </Section>}
-              {requiresWorkOrder && propertyId && !matchedWorkOrder && <LjWorkOrderFields
-                key={`${clientId}:${propertyId}:${serviceId}:${date}`}
-                onReview={setReviewedOrder}
-              />}
 
               <Section title="Instructions and Notes">
                 <div className="grid gap-4 sm:grid-cols-2">

@@ -5,26 +5,24 @@ import { type LjWorkOrder, workOrderNumberPattern } from "@/lib/jobs/ljWorkOrder
 
 const input = "mt-2 block w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm";
 
-export function LjWorkOrderFields({ onReview }: { onReview: (order: LjWorkOrder | null) => void }) {
+export function LjWorkOrderFields({ onReview, reviewed }: { onReview: (order: LjWorkOrder | null) => void; reviewed: boolean }) {
   const request = useRef(0);
   const [fileName, setFileName] = useState("");
   const [busy, setBusy] = useState(false);
   const [orders, setOrders] = useState<LjWorkOrder[]>([]);
   const [number, setNumber] = useState("");
   const [notes, setNotes] = useState("");
-  const [site, setSite] = useState("");
-  const [reviewed, setReviewed] = useState(false);
+  const [selectedOrder, setSelectedOrder] = useState<LjWorkOrder>();
   const [error, setError] = useState("");
 
   function resetReview() {
-    setReviewed(false);
     onReview(null);
   }
 
   function select(order?: LjWorkOrder) {
     setNumber(order?.number ?? "");
     setNotes(order?.notes ?? "");
-    setSite(order?.site ?? "");
+    setSelectedOrder(order);
     resetReview();
   }
 
@@ -53,8 +51,8 @@ export function LjWorkOrderFields({ onReview }: { onReview: (order: LjWorkOrder 
     }
   }
 
-  const needsSelection = orders.length > 1 && !site && !number;
-  const canReview = !busy && Boolean(fileName && workOrderNumberPattern.test(number.trim()) && notes.trim());
+  const needsSelection = orders.length > 1 && !selectedOrder;
+  const canReview = !busy && Boolean(fileName && workOrderNumberPattern.test(number.trim()));
   return <section className="rounded-xl border p-5">
     <h3 className="font-extrabold text-[#143d1a]">LJ Work Order</h3>
     <label className="mt-4 block text-sm font-semibold">Work order PDF (required)
@@ -78,10 +76,9 @@ export function LjWorkOrderFields({ onReview }: { onReview: (order: LjWorkOrder 
         </label>
         <label className="flex items-center gap-2 text-sm font-semibold">
           <input type="checkbox" checked={reviewed} disabled={!canReview} onChange={(event) => {
-            setReviewed(event.target.checked);
-            onReview(event.target.checked ? { number: number.trim().toUpperCase(), site, notes: notes.trim() } : null);
+            onReview(event.target.checked ? { ...selectedOrder, number: number.trim().toUpperCase(), site: selectedOrder?.site ?? "", notes: notes.trim() } : null);
           }}/>
-          I reviewed the work order and confirmed it matches this job.
+          Use this work order to fill in the job. Review the populated fields before saving.
         </label>
       </>}
     </div>}
