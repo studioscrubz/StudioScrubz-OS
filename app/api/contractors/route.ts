@@ -1,3 +1,4 @@
+import { workOrderNumberPattern } from "@/lib/jobs/ljWorkOrder";
 import {contractorInvoiceAttachment} from "@/lib/email/contractorInvoiceAttachment";
 import {requirePaymentProtection} from "@/lib/contractors/paymentProtectionServer";
 import { isLjContractor } from "@/lib/email/ljDeliveryPolicy";
@@ -689,8 +690,13 @@ export async function POST(request:Request){
    if(!/^\d{5}(?:-\d{4})?$/.test(address.zip))
     throw new ContractorAccessError("Enter a valid ZIP code.",400);
    const fullAddress=[address.street,address.line2,address.city,`${address.state} ${address.zip}`].filter(Boolean).join(", ");
-   const workOrder = contractorBookingFrequency(input.frequency)==="One-Time" && type==="Commercial" && scopedCompany?.name?.trim().toLowerCase()==="lj facility services llc"
-    ? lululemonWorkOrder({address:address.street,city:address.city,property_name:propertyName},serviceType,date) : null;
+   const isLJ = type==="Commercial" && scopedCompany?.name?.trim().toLowerCase()==="lj facility services llc";
+   const uploadedWorkOrder = action==="createContractorOpportunity" && isLJ
+    ? optional(input.workOrderNumber,80)?.toUpperCase() : undefined;
+   if (uploadedWorkOrder && !workOrderNumberPattern.test(uploadedWorkOrder))
+    throw new ContractorAccessError("Enter a valid LJ work order number.",400);
+   const workOrder = uploadedWorkOrder ?? (isLJ && contractorBookingFrequency(input.frequency)==="One-Time"
+    ? lululemonWorkOrder({address:address.street,city:address.city,property_name:propertyName},serviceType,date) : null);
    const instructions=optional(input.instructions,5000);
 
    const startTime=required(input.requestedTime,"start time",5);
