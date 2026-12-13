@@ -1,11 +1,30 @@
 import { bravaScopeHeading } from "./bravaScope";
 
+export const bravaDispatchTemplate = `BRAVA JOB ASSIGNED - please add this to the schedule
+Customer:\x20
+Date:\x20
+Time:\x20
+Address:\x20
+Service:\x20
+Frequency:\x20
+Bedrooms:    Bathrooms:\x20
+Add-ons:
+Instructions / access:\x20
+
+IMPORTANT - BRAVA CREW REQUIREMENTS
+
+Please ensure the cleaning team arrives 10 minutes early, wearing all-black attire with a BRAVA-approved apron, before contacting the customer or entering their home.
+
+Thank you for helping us maintain BRAVA's professional service standards!`;
+
 export function parseRoseBooking(message: string, kind: "rose" | "brava" = "rose") {
   const allLines = message.trim().split(/\r?\n/);
   const heading = allLines[0] ?? "";
-  const hasHeading = (kind === "brava" ? /^(?:BRAVA NEW BOOKING|BRAVA CREW REMINDER|(?:🚨\s*)?New BRAVA cleaning job)\b/i : /^Rose Company New Booking\b/i).test(heading);
+  const hasHeading = (kind === "brava" ? /^(?:BRAVA JOB ASSIGNED|BRAVA NEW BOOKING|BRAVA CREW REMINDER|(?:🚨\s*)?New BRAVA cleaning job)\b/i : /^Rose Company New Booking\b/i).test(heading);
   if (!hasHeading && !/^Customer\s*:/i.test(heading)) {
-    throw new Error(`Paste a ${kind === "brava" ? "BRAVA" : "Rose"} booking beginning with Customer:.`);
+    throw new Error(kind === "brava"
+      ? "Paste a BRAVA dispatch or a booking beginning with Customer:."
+      : "Paste a Rose booking beginning with Customer:.");
   }
   const lines = (hasHeading ? allLines.slice(1) : allLines).join("\n")
     .replace(/^(\s*Bedrooms?\s*:[^\n]+?)[^\S\r\n]+(Bathrooms?\s*:)/gim, "$1\n$2").split("\n");
@@ -14,6 +33,7 @@ export function parseRoseBooking(message: string, kind: "rose" | "brava" = "rose
   const bookingHeading = /^(?:customer|date|time|team|address|service|bedrooms?|bathrooms?|frequency|pets|price|instructions(?:\s*\/\s*access)?|access|notes)$/i;
   let addOnKey: string | null = null;
   for (const line of lines) {
+    if (kind === "brava" && /^IMPORTANT\s*[-–—]\s*BRAVA CREW REQUIREMENTS$/i.test(line.trim())) break;
     const field = line.match(/^\s*([^:]+):\s*(.*)$/);
     const key = field?.[1].trim().toLowerCase();
     if (kind === "brava" && addOnKey && (!key || !bookingHeading.test(key) && !addOnHeading.test(key))) {
