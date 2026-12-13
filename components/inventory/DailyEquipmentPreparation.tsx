@@ -53,6 +53,21 @@ export function DailyEquipmentPreparation() {
 
   if (!preparation && !error && !completed) return null;
 
+  const checklistRows: { item: Requirement; indexes: number[] }[] = [];
+  const towelIndexes: number[] = [];
+  const requirements = preparation?.clockedIn ? preparation.requirements : [];
+  requirements.forEach((item, index) => {
+    const isSafetyCheck = item.key.startsWith("safety:");
+    if (!isSafetyCheck && (/\bmicrofib(?:er|re)\b/i.test(item.name) || (/\btowels?\b/i.test(item.name) && /\b(?:blue|gray|grey|green|orange|red|yellow)\b/i.test(item.name)))) {
+      if (towelIndexes.length === 0) {
+        checklistRows.push({ item: { ...item, name: "Microfiber towels", minimum: 0 }, indexes: towelIndexes });
+      }
+      towelIndexes.push(index);
+    } else {
+      checklistRows.push({ item, indexes: [index] });
+    }
+  });
+
   return <section className="mt-3 space-y-3 rounded-xl border border-[#143d1a]/25 bg-[var(--surface)] p-4">
     {preparation && !preparation.clockedIn && <>
       <button type="button" disabled={busy} onClick={() => void clockIn()} className="rounded-lg bg-[#143d1a] px-4 py-2 font-extrabold text-white disabled:opacity-50">
@@ -65,21 +80,26 @@ export function DailyEquipmentPreparation() {
         <legend className="font-extrabold text-[var(--brand-green)]">Daily Equipment Preparation</legend>
         <p className="text-sm text-[var(--muted)]">Check each item once it is safe and sufficient for today’s work.</p>
         <p className="text-sm font-semibold" role="status">
-          {preparation.requirements.filter((_, index) => checked[index]).length} of {preparation.requirements.length} checked
+          {checklistRows.filter(row => row.indexes.every(index => checked[index])).length} of {checklistRows.length} checked
         </p>
         {[
           { title: "Equipment & supplies", safety: false },
           { title: "Safety checks", safety: true },
         ].map(group => {
-          const items = preparation.requirements
-            .map((item, index) => ({ item, index }))
-            .filter(({ item }) => item.key.startsWith("safety:") === group.safety);
+          const items = checklistRows.filter(({ item }) => item.key.startsWith("safety:") === group.safety);
           if (!items.length) return null;
           return <div key={group.title} className="overflow-hidden rounded-lg border">
             <h4 className="bg-neutral-100 px-3 py-2 text-sm font-bold text-[#143d1a]">{group.title}</h4>
             <div className="divide-y">
-              {items.map(({ item, index }) => <label key={`${item.key}:${index}`} className="flex min-h-11 items-center gap-3 px-3 py-2 text-sm">
-                <input type="checkbox" className="size-5 shrink-0 accent-[#143d1a]" checked={Boolean(checked[index])} onChange={event => setChecked(values => ({ ...values, [index]: event.target.checked }))} />
+              {items.map(({ item, indexes }) => <label key={indexes[0]} className="flex min-h-11 items-center gap-3 px-3 py-2 text-sm">
+                <input type="checkbox" className="size-5 shrink-0 accent-[#143d1a]" checked={indexes.every(index => checked[index])} onChange={event => {
+                  const isChecked = event.target.checked;
+                  setChecked(values => {
+                    const next = { ...values };
+                    for (const index of indexes) next[index] = isChecked;
+                    return next;
+                  });
+                }} />
                 <span className="min-w-0">
                   <span className="block font-medium">{item.name}</span>
                   {!group.safety && item.minimum > 0 && <span className="block text-xs text-[var(--muted)]">Minimum {item.minimum}{item.unit === "each" ? "" : ` ${item.unit}`}</span>}
