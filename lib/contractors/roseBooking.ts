@@ -47,7 +47,7 @@ export function parseRoseBooking(message: string, kind: "rose" | "brava" = "rose
     }
   }
   const read = (key: string) => fields.get(key) ?? "";
-  const address = read("address").match(/^(.+),\s*([^,]+),\s*([a-z]{2})[ ,]+(\d{5}(?:-\d{4})?)$/i);
+  const address = read("address").match(/^(.+),\s*([^,]+),\s*([a-z]{2})(?:[ ,]+(\d{5}(?:-\d{4})?))?$/i);
   const rawDate = read("date");
   const parsedDate = new Date(rawDate);
   const requestedDate = Number.isNaN(parsedDate.getTime()) ? "" :
