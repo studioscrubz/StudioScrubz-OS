@@ -6,7 +6,7 @@ const sectionHeading = /^(?:ASSIGNMENT DETAILS|SERVICE REQUIREMENTS|CHECK.IN(?:,
 
 export function parseLjWorkOrders(pages: string[]): LjWorkOrder[] {
   return pages.flatMap((page) => {
-    const number = page.match(/^\s*(?:LJ\s+)?(?:Work Order|WO)(?:[ \t]*(?:Number|No\.?|#))?[ \t]*:?[ \t]+([A-Z0-9]+(?:-[A-Z0-9]+){2,})\b/im)?.[1];
+    const number = page.match(/\b(?:LJ\s+)?(?:Work Order|WO)(?:[ \t]*(?:Number|No\.?|#))?[ \t]*:?[ \t]+([A-Z0-9]+(?:-[A-Z0-9]+){2,})\b/im)?.[1];
     if (!number) return [];
     const value = (label: string) => page.match(new RegExp(`^${label}\\s*:?[^\\S\\n]+([^\\n]+)`, "im"))?.[1].trim() ?? "";
     const address = value("Service location");
