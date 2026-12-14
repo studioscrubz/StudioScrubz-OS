@@ -18,7 +18,7 @@ export function ContractorRecurringSchedule({start, frequency, busy, onSchedule}
  last.setUTCDate(last.getUTCDate() + 366);
  const max = last.toISOString().slice(0,10);
  const [end, setEnd] = useState("");
- const [days, setDays] = useState<RecurrenceRule["daysOfWeek"]>([firstDay]);
+ const [days, setDays] = useState<RecurrenceRule["daysOfWeek"]>(frequency === "Multiple Days Per Week" ? [] : [firstDay]);
  const [interval, setIntervalDays] = useState(7);
  const [secondDay, setSecondDay] = useState("");
  const multipleWeekdays = frequency === "Multiple Days Per Week";
@@ -26,20 +26,24 @@ export function ContractorRecurringSchedule({start, frequency, busy, onSchedule}
  const validRule = (!multipleWeekdays || days.length >= 2)
   && (!twiceMonthly || (Number(secondDay) >= 1 && Number(secondDay) <= 31 && Number(secondDay) !== first.getUTCDate()))
   && (frequency !== "Custom" || (Number.isInteger(interval) && interval >= 1 && interval <= 366));
- const dates = validRule && end >= start && end <= max ? generateServiceDates(start,end,frequency,{
+ const recurringDates = validRule && end >= start && end <= max ? generateServiceDates(start,end,frequency,{
   daysOfWeek:days, intervalWeeks:1, dayOfMonth:first.getUTCDate(),
   secondDayOfMonth:twiceMonthly ? Number(secondDay) : null, customIntervalDays:interval,
  },end,false) : [];
+ const dates = multipleWeekdays && validRule && end >= start && end <= max
+  ? [start, ...recurringDates.filter(date => date !== start)]
+  : recurringDates;
 
  return <div className="space-y-3 rounded-lg border p-4">
   <h3 className="font-bold">Schedule recurring visits</h3>
   <p className="text-sm">The visits use the requested start time and confirmed per-visit price.</p>
   <label className="block text-sm">Schedule through <input className="rounded border p-2" type="date" min={start} max={max} value={end} onChange={event=>setEnd(event.target.value)}/></label>
   {multipleWeekdays && <fieldset className="flex flex-wrap gap-3">
-   <legend className="text-sm">Service weekdays</legend>
+   <legend className="text-sm">Recurring service weekdays</legend>
+   <p className="w-full text-sm">The first visit on {start} is included separately.</p>
    {weekdays.map((label,i)=>{
     const day=i as typeof firstDay;
-    return <label key={label} className="text-sm"><input type="checkbox" checked={days.includes(day)} disabled={day===firstDay} onChange={event=>setDays(current=>event.target.checked?[...current,day]:current.filter(value=>value!==day))}/> {label}</label>;
+    return <label key={label} className="text-sm"><input type="checkbox" checked={days.includes(day)} onChange={event=>setDays(current=>event.target.checked?[...current,day]:current.filter(value=>value!==day))}/> {label}</label>;
    })}
   </fieldset>}
   {twiceMonthly && <label className="block text-sm">Second day of the month <input className="rounded border p-2" type="number" min={1} max={31} value={secondDay} onChange={event=>setSecondDay(event.target.value)}/></label>}
