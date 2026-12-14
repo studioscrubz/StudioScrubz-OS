@@ -31,6 +31,12 @@ export async function contractorInvoiceAttachment(admin:ReturnType<typeof create
  let logo:Uint8Array|undefined;
  try{logo=await sharp(await readFile(path.join(process.cwd(),"public/branding/document-banner.jpg"))).resize(750,146,{fit:"fill"}).toColourspace("srgb").jpeg({quality:88}).toBuffer();}catch{ /* retain branded header if asset is unavailable */ }
  const job=invoice.job?{...invoice.job,service_address:formatJobServiceAddress(invoice.job.property)}:null;
- const bytes=await invoicePdfBytes({...invoice,job} as unknown as InvoiceWithRelations,logo);
+ const notes = invoice.customer_notes?.trim() ?? "";
+ const customerNotes = isLJ ? [
+  !/^Company name:\s*StudioScrubz\s*$/im.test(notes) && "Company name: StudioScrubz",
+  !/^LJ vendor ID:\s*SSK100826\s*$/im.test(notes) && "LJ vendor ID: SSK100826",
+  notes,
+ ].filter(Boolean).join("\n") : invoice.customer_notes;
+ const bytes=await invoicePdfBytes({...invoice,job,customer_notes:customerNotes} as unknown as InvoiceWithRelations,logo);
  return {recipient:recipient.trim().toLowerCase(),invoice,attachment:{filename:invoice.invoice_number.replace(/[^A-Za-z0-9._-]/g,"_")+".pdf",content:Buffer.from(bytes).toString("base64"),contentType:"application/pdf"}};
 }
