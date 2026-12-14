@@ -28,9 +28,17 @@ export async function contractorInvoiceAttachment(admin:ReturnType<typeof create
  }
  const recipient = isLJ ? ljAccountingEmail : (company?.billing_email || company?.contact_email || invoice.customer_email || client.email);
  if(!recipient||!/^\S+@\S+\.\S+$/.test(recipient))throw new Error("Contractor billing email is unavailable.");
+ const job=invoice.job?{...invoice.job,service_address:formatJobServiceAddress(invoice.job.property)}:null;
+ if (isLJ) {
+  const hasPropertyAddress = invoice.is_consolidated
+   ? invoice.job_lines.length > 0 && invoice.job_lines.every(line => Boolean(line.property_address_snapshot?.trim()))
+   : Boolean(invoice.job?.property?.address?.trim());
+  if (!hasPropertyAddress) {
+   throw new Error("Add the property address for every service location before emailing this LJ invoice.");
+  }
+ }
  let logo:Uint8Array|undefined;
  try{logo=await sharp(await readFile(path.join(process.cwd(),"public/branding/document-banner.jpg"))).resize(750,146,{fit:"fill"}).toColourspace("srgb").jpeg({quality:88}).toBuffer();}catch{ /* retain branded header if asset is unavailable */ }
- const job=invoice.job?{...invoice.job,service_address:formatJobServiceAddress(invoice.job.property)}:null;
  const bytes=await invoicePdfBytes({...invoice,job} as unknown as InvoiceWithRelations,logo);
  return {recipient:recipient.trim().toLowerCase(),invoice,attachment:{filename:invoice.invoice_number.replace(/[^A-Za-z0-9._-]/g,"_")+".pdf",content:Buffer.from(bytes).toString("base64"),contentType:"application/pdf"}};
 }
