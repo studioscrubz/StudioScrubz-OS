@@ -20,7 +20,13 @@ export async function contractorInvoiceAttachment(admin:ReturnType<typeof create
  const {data:client,error:cl}=await admin.from("clients").select("client_type,email").eq("id",invoice.client_id).single();
  if(cl)throw cl;
  if(!company&&client.client_type!=="Contractor")return null;
- const recipient=isLjContractor(company?.name??invoice.client_name??"",company?.contact_email??invoice.customer_email)?ljAccountingEmail:(company?.billing_email||company?.contact_email||invoice.customer_email||client.email);
+ const isLJ = isLjContractor(invoice.client_name ?? "", invoice.customer_email)
+  || isLjContractor(company?.name ?? "", company?.contact_email ?? null)
+  || isLjContractor("", company?.billing_email ?? client.email);
+ if (isLJ && !/\bLJ-(?=[A-Z0-9-]*\d)[A-Z0-9]+(?:-[A-Z0-9]+)*\b/i.test(invoice.customer_notes ?? "")) {
+  throw new Error("Add the LJ work order number to Invoice Notes before emailing this invoice.");
+ }
+ const recipient = isLJ ? ljAccountingEmail : (company?.billing_email || company?.contact_email || invoice.customer_email || client.email);
  if(!recipient||!/^\S+@\S+\.\S+$/.test(recipient))throw new Error("Contractor billing email is unavailable.");
  let logo:Uint8Array|undefined;
  try{logo=await sharp(await readFile(path.join(process.cwd(),"public/branding/document-banner.jpg"))).resize(750,146,{fit:"fill"}).toColourspace("srgb").jpeg({quality:88}).toBuffer();}catch{ /* retain branded header if asset is unavailable */ }
