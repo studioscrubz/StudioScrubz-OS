@@ -53,7 +53,7 @@ const ContractorCalendar=dynamic(()=>import("@/components/jobs/SchedulePage").th
 const titles:Record<ContractorView,string>={dashboard:"Contractor Dashboard",companies:"Contractor Directory",opportunities:"Job Opportunities",jobs:"Scheduled Jobs",messages:"Contractor Communications"};
 function matchesOpportunityView(opportunity:Opportunity,view:ContractorView){
  const accepted=Boolean(opportunity.linked_job_id)||["Accepted","Crew Assignment"].includes(opportunity.status);
- return view==="jobs"?accepted:view==="opportunities"?!accepted:true;
+ return view==="jobs"?accepted:view==="opportunities"?!accepted && opportunity.status!=="Cancelled":true;
 }
 export function ContractorManagement({view}: {view:ContractorView}){
  const router=useRouter();
@@ -367,7 +367,7 @@ export function ContractorManagement({view}: {view:ContractorView}){
      <td className="p-3">{currency(projectedGrossProfit)} <span className="text-xs text-neutral-500">(estimate)</span></td></tr>;
    })}</tbody></table>
    {!dashboardCompanies.length&&<p className="p-4 text-sm text-neutral-500">No active contractors to report.</p>}</div>
-   <h2 className="text-lg font-extrabold">Recent opportunities</h2><OpportunityTable rows={allOpportunities.filter(opportunity=>{const created=new Date(opportunity.created_at);return Number.isFinite(created.getTime())&&pacificMonth(created)===currentMonth;}).slice(0,20)} companies={companies}/></>}
+   <h2 className="text-lg font-extrabold">Recent opportunities</h2><OpportunityTable rows={allOpportunities.filter(opportunity=>{const created=new Date(opportunity.created_at);return opportunity.status!=="Cancelled"&&Number.isFinite(created.getTime())&&pacificMonth(created)===currentMonth;}).slice(0,20)} companies={companies}/></>}
   {view==="companies"&&<section className="grid gap-5 lg:grid-cols-2">
    <Panel title="Active contracting partners"><div className="space-y-4">
     {(["Residential","Commercial"] as const).map(division=><section key={division}><h3 className="mb-2 font-extrabold text-[#143d1a]">{division} Contracting Partners</h3><div className="space-y-2">
