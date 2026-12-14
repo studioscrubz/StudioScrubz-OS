@@ -33,8 +33,8 @@ export async function contractorInvoiceAttachment(admin:ReturnType<typeof create
  const job=invoice.job?{...invoice.job,service_address:formatJobServiceAddress(invoice.job.property)}:null;
  const notes = invoice.customer_notes?.trim() ?? "";
  const customerNotes = isLJ ? [
-  !/^Company name:\\s*StudioScrubz\\s*$/im.test(notes) && "Company name: StudioScrubz",
-  !/^LJ vendor ID:\\s*SSK100826\\s*$/im.test(notes) && "LJ vendor ID: SSK100826",
+  !/^Company name:\s*StudioScrubz\s*$/im.test(notes) && "Company name: StudioScrubz",
+  !/^LJ vendor ID:\s*SSK100826\s*$/im.test(notes) && "LJ vendor ID: SSK100826",
   notes,
  ].filter(Boolean).join("\n") : invoice.customer_notes;
  const bytes=await invoicePdfBytes({...invoice,job,customer_notes:customerNotes} as unknown as InvoiceWithRelations,logo);
