@@ -44,10 +44,23 @@ export function CreateConsolidatedInvoiceModal({close,saved}:{close:()=>void;sav
 function ljInvoiceNotes(jobs:ContractorInvoiceEligibleJob[]){
   const months=[...new Set(jobs.map(job=>job.service_date.slice(0,7)))].sort();
   const periods=months.map(month=>new Date(`${month}-01T12:00:00Z`).toLocaleDateString("en-US",{month:"long",year:"numeric",timeZone:"UTC"}));
-  const novemberLululemonJobs=["JOB-20261118-6602","JOB-20261118-1657"];
-  const workOrder=months.length===1&&months[0]==="2026-11"&&jobs.every(job=>novemberLululemonJobs.includes(job.job_number))
-    ?"LJ-LL-010178-1124":"";
-  return ["Company name: StudioScrubz","LJ vendor ID: SSK100826",`LJ work order number: ${workOrder}`,`Billing period: ${periods.join(", ")}`].join("\n");
+  const retailJobs = jobs.length > 0 && jobs.every(job =>
+    /lululemon/i.test(job.property_name ?? "") && /^retail cleaning$/i.test(job.service_name?.trim() ?? ""));
+  const cycleStarts = retailJobs ? [...new Set(jobs.map(job => {
+    const [year, month, day] = job.service_date.slice(0, 10).split("-").map(Number);
+    return new Date(Date.UTC(year, month - (day >= 24 ? 1 : 2), 24)).toISOString().slice(0, 10);
+  }))].sort() : [];
+  const confirmedOrders: Record<string, string> = {
+    "2026-11-24": "LJ-LL-010178-1124",
+    "2026-12-24": "LJ-JAN-10178-261226-7B4E",
+  };
+  const workOrder = cycleStarts.length === 1 ? confirmedOrders[cycleStarts[0]] ?? "" : "";
+  const billingPeriods = cycleStarts.length ? cycleStarts.map(start => {
+    const [year, month] = start.split("-").map(Number);
+    const end = new Date(Date.UTC(year, month, 23)).toISOString().slice(0, 10);
+    return `${start} through ${end}`;
+  }) : periods;
+  return ["Company name: StudioScrubz","LJ vendor ID: SSK100826",`LJ work order number: ${workOrder}`,`Billing period: ${billingPeriods.join(", ")}`].join("\n");
 }
 
 function Field({label,children}:{label:string;children:React.ReactNode}){return <label className="text-sm font-bold">{label}<span className="mt-2 block">{children}</span></label>}
