@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { notifyAttentionRefresh } from "@/lib/attentionEvents";
+import { useEffect, useRef, useState } from "react";
+import { useOperationalRealtime } from "@/components/realtime/OperationalRealtimeProvider";
+import { notifyAttentionRefresh, notifyJobProgressChanged } from "@/lib/attentionEvents";
 import { inventoryAction } from "@/lib/services/inventory";
 
 type Requirement = { key: string; name: string; minimum: number; unit: string };
@@ -14,39 +15,61 @@ export function DailyEquipmentPreparation() {
   const [error, setError] = useState<string | null>(null);
   const [completed, setCompleted] = useState(false);
 
+  const refreshVersion = useRef(0);
+  const actionPending = useRef(false);
+  async function refreshPreparation() {
+    if (actionPending.current) return;
+    const version = ++refreshVersion.current;
+    try {
+      const value = await inventoryAction<Preparation | null>("get_daily_equipment_preparation", {});
+      if (version !== refreshVersion.current) return;
+      setPreparation(value);
+      if (!value?.clockedIn) setChecked({});
+    } catch (cause) {
+      if (version === refreshVersion.current) setError(cause instanceof Error ? cause.message : "Unable to load equipment preparation.");
+    }
+  }
+
+  useOperationalRealtime(["jobs", "time_entries"], refreshPreparation);
   useEffect(() => {
-    let active = true;
-    void inventoryAction<Preparation | null>("get_daily_equipment_preparation", {})
-      .then(value => { if (active) setPreparation(value); })
-      .catch(cause => { if (active) setError(cause instanceof Error ? cause.message : "Unable to load equipment preparation."); });
-    return () => { active = false; };
+    void refreshPreparation();
+    return () => { refreshVersion.current += 1; };
   }, []);
 
   async function clockIn() {
+    actionPending.current = true;
+    refreshVersion.current += 1;
     setBusy(true);
     setError(null);
     try {
       setPreparation(await inventoryAction<Preparation | null>("clock_in_daily_equipment_preparation", {}));
       notifyAttentionRefresh();
+      notifyJobProgressChanged();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Unable to clock in for preparation.");
     } finally {
+      actionPending.current = false;
       setBusy(false);
     }
   }
 
   async function submit(requirements: Requirement[]) {
     if (requirements.some((_, index) => !checked[index])) return;
+    actionPending.current = true;
+    refreshVersion.current += 1;
     setBusy(true);
     setError(null);
     try {
       await inventoryAction("submit_daily_equipment_preparation", { p_checked: requirements });
       setPreparation(null);
+      setChecked({});
       setCompleted(true);
       notifyAttentionRefresh();
+      notifyJobProgressChanged();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Unable to save the checklist.");
     } finally {
+      actionPending.current = false;
       setBusy(false);
     }
   }

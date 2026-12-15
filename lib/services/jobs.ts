@@ -1,3 +1,4 @@
+import { notifyJobProgressChanged } from "@/lib/attentionEvents";
 import { formatJobServiceAddress } from "@/types/job";
 import {appointmentConflict} from "@/lib/scheduling/travelBuffer";
 import { getSupabaseClient } from "@/lib/supabase/client";
@@ -480,7 +481,8 @@ export async function getCurrentJobClockState(jobId: string): Promise<JobClockSt
 export async function joinJob(id: string): Promise<JobClockInResult> {
   const { data, error } = await getSupabaseClient().rpc("start_or_clock_in_to_job", { p_job_id: id });
   if (error) throw new Error(safeDatabaseMessage(error, "Unable to join the Job."));
-  await requestImmediateAttentionPush();
+  notifyJobProgressChanged();
+  void requestImmediateAttentionPush();
   return data as JobClockInResult;
 }
 export async function getJobLiveLaborBurn(jobId: string): Promise<JobLiveLaborBurn> {
@@ -507,13 +509,15 @@ export async function getJobLiveLaborBurn(jobId: string): Promise<JobLiveLaborBu
 export async function initiateJobOnMyWay(id: string) {
   const { data, error } = await getSupabaseClient().rpc("initiate_job_on_my_way", { p_job_id: id });
   if (error) throw new Error(safeDatabaseMessage(error, "On My Way could not be initiated."));
+  notifyJobProgressChanged();
   return data;
 }
 export const startOrClockInToJob = joinJob;
 export async function startOperationalJob(id: string): Promise<JobWithRelations> {
   const { data, error } = await getSupabaseClient().rpc("start_operational_job", { p_job_id: id });
   if (error) throw new Error(safeDatabaseMessage(error, "Job could not be started."));
-  await requestImmediateAttentionPush();
+  notifyJobProgressChanged();
+  void requestImmediateAttentionPush();
   return operationalJob(data);
 }
 
@@ -561,14 +565,16 @@ export async function startOperationalJobWithPresence(
     throw new Error("The Job start result was empty.");
   }
 
-  await requestImmediateAttentionPush();
+  notifyJobProgressChanged();
+  void requestImmediateAttentionPush();
   return operationalJob(data);
 }
 export async function completeInProgressJob(id: string): Promise<JobCompletionResult> {
   const { data, error } = await getSupabaseClient().rpc("complete_in_progress_job", { p_job_id: id });
   if (error) throw new Error(safeDatabaseMessage(error, "Job completion failed."));
+  notifyJobProgressChanged();
   const result = await createCompletedJobInvoice(operationalJob(data));
-  await requestImmediateAttentionPush();
+  void requestImmediateAttentionPush();
   return result;
 }
 export type CompletedJobMasterTimeInput = {
