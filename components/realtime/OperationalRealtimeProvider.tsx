@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { getSupabaseClient } from "@/lib/supabase/client";
 import { GPS_TRIP_CHANGED_EVENT } from "@/lib/services/gpsMileage";
+import { JOB_PROGRESS_CHANGED_EVENT } from "@/lib/attentionEvents";
 import { useAuth } from "@/components/auth/AuthProvider";
 
 export const OPERATIONAL_TABLES = [
@@ -65,29 +66,31 @@ export function OperationalRealtimeProvider({ children }: { children: ReactNode 
     });
     return () => { active = false; jobsChannelReady.current = false; void client.removeChannel(channel); };
   }, [activeSignature, loading, userId]);
-  const watchesJobs = activeTables.includes("jobs");
+  const watchesProgress = activeTables.includes("jobs") || activeTables.includes("time_entries") || activeTables.includes("employee_work_sessions");
   useEffect(() => {
-    if (loading || !userId || !watchesJobs) return;
+    if (loading || !userId || !watchesProgress) return;
     const refreshJobs = (minimumInterval: number) => {
       const now = Date.now();
       if (document.visibilityState !== "visible" || now - lastJobRefresh.current < minimumInterval) return;
       lastJobRefresh.current = now;
-      setRevisions(current => ({ ...current, jobs: current.jobs + 1 }));
+      setRevisions(current => ({ ...current, jobs: current.jobs + 1, time_entries: current.time_entries + 1, employee_work_sessions: current.employee_work_sessions + 1 }));
     };
     const refreshOnReturn = () => refreshJobs(3_000);
     const refreshAfterTrip = () => refreshJobs(0);
     // Keep a fast fallback when disconnected and reconcile less often when realtime is active.
-    const timer = window.setInterval(() => refreshJobs(jobsChannelReady.current ? 120_000 : 30_000), 30_000);
+    const timer = window.setInterval(() => refreshJobs(jobsChannelReady.current ? 60_000 : 30_000), 30_000);
+    window.addEventListener(JOB_PROGRESS_CHANGED_EVENT, refreshAfterTrip);
     document.addEventListener("visibilitychange", refreshOnReturn);
     window.addEventListener("focus", refreshOnReturn);
     window.addEventListener(GPS_TRIP_CHANGED_EVENT, refreshAfterTrip);
     return () => {
       window.clearInterval(timer);
+      window.removeEventListener(JOB_PROGRESS_CHANGED_EVENT, refreshAfterTrip);
       document.removeEventListener("visibilitychange", refreshOnReturn);
       window.removeEventListener("focus", refreshOnReturn);
       window.removeEventListener(GPS_TRIP_CHANGED_EVENT, refreshAfterTrip);
     };
-  }, [loading, userId, watchesJobs]);
+  }, [loading, userId, watchesProgress]);
 
   const value = useMemo(() => ({ revisions, watch }), [revisions, watch]);
   return <RealtimeContext.Provider value={value}>{children}</RealtimeContext.Provider>;

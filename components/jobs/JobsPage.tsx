@@ -216,7 +216,14 @@ export function JobsPage({ jobId }: { jobId?: string } = {}) {
         const withRelations = { ...saved, client: saved.client ?? job.client, property: saved.property ?? job.property };
         if (saved.scheduled_date && (text === "Schedule saved." || saved.scheduled_date !== job.scheduled_date || saved.start_time !== job.start_time)) void communication.expose(withRelations, "service_scheduled");
       }
-      await load();
+      if (isJobCompletionResult(result) || (result && typeof result === "object" && "communicationEvent" in result && "job" in result && result.communicationEvent === "team_arrived")) {
+        const saved = result.job as JobWithRelations;
+        const reconcile = (current: JobWithRelations) => current.id === saved.id
+          ? { ...current, status: saved.status, operational_started_at: saved.operational_started_at, completed_at: saved.completed_at }
+          : current;
+        setRows(current => current.map(reconcile));
+        setSelected(current => current ? reconcile(current) : current);
+      }
       if (isJobCompletionResult(result)) {
         if (result.invoiceError) {
           setNotice(null);
@@ -232,6 +239,12 @@ export function JobsPage({ jobId }: { jobId?: string } = {}) {
         setNotice(typeof text === "function" ? text(result) : text);
       }
       onSuccess?.();
+      try {
+        await load();
+      } catch (cause) {
+        console.error("Saved job refresh failed", cause);
+        setError("The change was saved, but the page could not refresh.");
+      }
     } catch (x) {
       console.error("Job mutation failed", x);
       const detail = message(x, "Job action failed.");

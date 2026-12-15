@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useOperationalRealtime } from "@/components/realtime/OperationalRealtimeProvider";
 import { EquipmentClearanceChecklist } from "@/components/jobs/EquipmentClearanceChecklist";
 import { acknowledgeEquipmentHandoff } from "@/lib/services/equipmentAccountability";
 import {
@@ -28,6 +29,8 @@ export function JobEquipmentActions({ jobId }: { jobId: string }) {
     setLoaded(true);
     setError(null);
   }, [jobId]);
+
+  useOperationalRealtime(["jobs", "time_entries", "employee_work_sessions"], refresh);
 
   useEffect(() => {
     let mounted = true;
@@ -76,7 +79,10 @@ export function JobEquipmentActions({ jobId }: { jobId: string }) {
             {busyId === handoff.handoff_id ? "Acknowledging…" : "Acknowledge Receipt"}
           </button>
         </div>)}
-        {pendingSignout && <EquipmentClearanceChecklist jobId={jobId} checkpoint="Final Sign Out" onSubmitted={() => void refresh().catch(cause => setError(cause instanceof Error ? cause.message : "Unable to refresh equipment status."))} />}
+        {pendingSignout && <EquipmentClearanceChecklist jobId={jobId} checkpoint="Final Sign Out" onSubmitted={() => {
+          setPendingSignout(false);
+          void refresh().catch(cause => setError(cause instanceof Error ? cause.message : "Unable to refresh equipment status."));
+        }} />}
       </div>
     </details>
   </section>;
