@@ -13,6 +13,10 @@ export async function sendWithResend(input: { recipientEmail: string; subject: s
 }
 
 export async function sendResendEmail(input: { recipientEmail: string; subject: string; text: string; html: string; idempotencyKey: string; replyTo: string | null; from?: string; signature?: string; invoiceDelivery?: boolean; contractorAgreementDelivery?: boolean; contractorOperationsDelivery?: boolean; attachments?: Array<{ filename: string; content: string; contentType?: string }> }) {
+  const recipient = input.recipientEmail.trim().toLowerCase();
+  if (recipient === "krisg@studioscrubz.com" || recipient === "crystalg@studioscrubz.com") {
+    throw new Error("Email delivery to this StudioScrubz address is disabled.");
+  }
   if (isLjRecipient(input.recipientEmail) &&
       (!input.invoiceDelivery || input.recipientEmail.trim().toLowerCase() !== ljAccountingEmail) &&
       !(input.contractorAgreementDelivery && input.recipientEmail.trim().toLowerCase()==="services@ljfacilitysvcs.com") &&
