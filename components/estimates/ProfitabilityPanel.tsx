@@ -159,9 +159,9 @@ export function ProfitabilityPanel({ projection, settings, destination, property
           className="rounded-lg bg-[#143d1a] px-4 py-2 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-40">
           Use Profitability Minimum
         </button>
-        <button type="button" disabled={projectPrice.manualPrice === null} onClick={() => projectPrice.onChange(null)}
+        <button type="button" onClick={() => projectPrice.onChange(null)}
           className="rounded-lg border border-[#143d1a]/30 px-4 py-2 text-sm font-bold text-[#143d1a] disabled:opacity-40">
-          Use Original Calculated Bid
+          {projectPrice.manualPrice === null ? "Original Calculated Bid Selected" : "Use Original Calculated Bid"}
         </button>
       </div>
       <p className="mt-3 text-sm text-neutral-600">Current customer {projectPrice.artifactLabel ?? "estimate"} amount: <strong className="text-[#143d1a]">{money(projection.price)}</strong>. This change is not saved until you save or update the {projectPrice.artifactLabel ?? "estimate"}.</p>
