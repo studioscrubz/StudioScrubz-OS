@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { EstimateBuilder } from "./EstimateBuilder";
 import { loadHighDustingPairs } from "@/lib/services/estimatePairs";
 import { EstimateApprovalControls } from "./EstimateApprovalControls";
@@ -30,6 +31,8 @@ type SortOption = "Newest" | "Oldest" | "Customer Name" | "Estimate Number" | "P
 
 export function OpenEstimatesPage() {
   const { profile } = useAuth();
+  const router = useRouter();
+  const startAssessment = (estimate: EstimateWithRelations) => router.push(`/walkthroughs/new?estimateId=${encodeURIComponent(estimate.id)}`);
   const [approvalFilter,setApprovalFilter] = useState("All");
   const [estimates, setEstimates] = useState<EstimateWithRelations[]>([]);
   const [highDustingPairs,setHighDustingPairs]=useState<{estimate_a_id:string;estimate_b_id:string}[]>([]);
@@ -45,7 +48,6 @@ export function OpenEstimatesPage() {
   const [editing, setEditing] = useState<EstimateWithRelations | null>(null);
   const [archivingId, setArchivingId] = useState<string | null>(null);
   const [walkthroughs, setWalkthroughs] = useState<WalkthroughWithRelations[]>([]);
-  const [walkthroughEstimate, setWalkthroughEstimate] = useState<EstimateWithRelations | null>(null);
   const [viewingWalkthrough, setViewingWalkthrough] = useState<WalkthroughWithRelations | null>(null);
   const [sending, setSending] = useState<EstimateWithRelations | null>(null);
   const [declining, setDeclining] = useState<EstimateWithRelations | null>(null);
@@ -78,7 +80,7 @@ export function OpenEstimatesPage() {
     <section aria-label="Estimate summary" className="grid grid-cols-2 gap-1 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-1 sm:grid-cols-4 xl:grid-cols-5 mt-3"><MetricCard label="Total Open Estimates" value={loading ? "—" : summary.total} tone="brand" /><MetricCard label="Residential" value={loading ? "—" : summary.residential} tone="success" /><MetricCard label="Commercial" value={loading ? "—" : summary.commercial} tone="info" /><MetricCard label="Archived" value={loading ? "—" : summary.archived} tone="neutral" /></section>
     <section className="mt-6 overflow-hidden rounded-2xl border border-[#143d1a]/10 bg-white shadow-[0_12px_34px_rgba(20,61,26,.05)]">
       <div className="border-b border-neutral-100 bg-[#f8faf7] p-4 sm:p-5"><h2 className="text-sm font-extrabold text-[#143d1a]">Find estimates</h2><p className="mt-1 text-xs text-neutral-500">Search and filter by division, status, archive, or sort order.</p><div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-[minmax(240px,1fr)_150px_140px_180px_180px]"><label><span className="sr-only">Search estimates</span><input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search estimates" className={filterClass} /></label><Filter label="Division" value={division} set={(v) => setDivision(v as DivisionFilter)} options={["All", "Residential", "Commercial"]} /><Filter label="Status" value={status} set={(v) => setStatus(v as StatusFilter)} options={["All", "Open", "Converted", "Superseded", "Declined", "Archived"]} /><Filter label="Approval" value={approvalFilter} set={setApprovalFilter} options={["All","Draft","Pending Approval","Approved","Changes Requested"]}/><Filter label="Archive" value={archive} set={(v) => setArchive(v as ArchiveFilter)} options={["Active Records", "Archived Records", "All Records"]} /><Filter label="Sort" value={sort} set={(v) => setSort(v as SortOption)} options={["Newest", "Oldest", "Customer Name", "Estimate Number", "Price High to Low", "Price Low to High"]} /></div></div>
-      {loading ? <Loading /> : filtered.length === 0 ? <Empty hasRecords={estimates.length > 0} /> : <EstimateTable estimates={filtered} walkthroughs={walkthroughs} archivingId={archivingId} view={setViewing} edit={setEditing} send={(estimate)=>Promise.resolve(setSending(estimate))} decline={setDeclining} archive={archiveRecord} copyPreviewLink={copyPreviewLink} profile={profile} onApprovalChanged={refresh} createWalkthrough={setWalkthroughEstimate} viewWalkthrough={setViewingWalkthrough} />}
+      {loading ? <Loading /> : filtered.length === 0 ? <Empty hasRecords={estimates.length > 0} /> : <EstimateTable estimates={filtered} walkthroughs={walkthroughs} archivingId={archivingId} view={setViewing} edit={setEditing} send={(estimate)=>Promise.resolve(setSending(estimate))} decline={setDeclining} archive={archiveRecord} copyPreviewLink={copyPreviewLink} profile={profile} onApprovalChanged={refresh} createWalkthrough={startAssessment} viewWalkthrough={setViewingWalkthrough} />}
     </section>
     {highDustingPairs.length>0&&<section aria-label="Related High Dusting estimates" className="mt-5 rounded-2xl border border-[#143d1a]/10 bg-white p-5">
       <h2 className="font-extrabold text-[#143d1a]">Linked High Dusting & Cleaning Estimates</h2>
@@ -95,9 +97,8 @@ export function OpenEstimatesPage() {
       })}</div>
     </section>}
     <ProposalLinkSummary source="estimate" visibleEstimates={filtered} />
-    {viewing && <SharedEstimatePreview estimate={viewing} walkthrough={walkthroughs.find(item=>item.estimate_id===viewing.id)??null} close={() => setViewing(null)} schedule={()=>{setViewing(null);setWalkthroughEstimate(viewing)}} viewWalkthrough={(item)=>{setViewing(null);setViewingWalkthrough(item)}} copyPreviewLink={copyPreviewLink} />}
+    {viewing && <SharedEstimatePreview estimate={viewing} walkthrough={walkthroughs.find(item=>item.estimate_id===viewing.id)??null} close={() => setViewing(null)} schedule={()=>{setViewing(null);startAssessment(viewing)}} viewWalkthrough={(item)=>{setViewing(null);setViewingWalkthrough(item)}} copyPreviewLink={copyPreviewLink} />}
     {editing && <EditModal estimate={editing} close={() => setEditing(null)} saved={() => { setEditing(null); void refresh("Estimate updated successfully."); }} />}
-    {walkthroughEstimate && <WalkthroughFormModal initialEstimate={walkthroughEstimate} onClose={() => setWalkthroughEstimate(null)} onSaved={() => { setWalkthroughEstimate(null); void refresh("Walkthrough created and linked successfully."); }} onViewDuplicate={(item) => { setWalkthroughEstimate(null); setViewingWalkthrough(item); }} />}
     {viewingWalkthrough && <WalkthroughFormModal walkthrough={viewingWalkthrough} onClose={() => setViewingWalkthrough(null)} onSaved={() => { setViewingWalkthrough(null); void refresh("Walkthrough updated successfully."); }} onArchived={() => { setViewingWalkthrough(null); void refresh("Assessment archived successfully."); }} onDeleted={() => { setViewingWalkthrough(null);void refresh("Assessment permanently deleted."); }} />}
     {sending && <SendEstimateModal estimate={sending} sender={profile?.display_name||profile?.email||"StudioScrubz User"} close={()=>setSending(null)} sent={(notice)=>{setSending(null);void refresh(notice)}} />}
     {declining && <DeclineEstimateModal estimate={declining} close={() => setDeclining(null)} declined={() => { setDeclining(null); void refresh("Estimate declined successfully."); }} />}
