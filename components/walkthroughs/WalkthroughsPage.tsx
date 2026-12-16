@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { WalkthroughFormModal, displayClient } from "./WalkthroughFormModal";
 import { archiveWalkthrough, getWalkthroughs } from "@/lib/services/walkthroughs";
@@ -19,7 +20,11 @@ import { returnWalkthroughPricingToAssessment } from "@/lib/services/fieldWalkth
 type DivisionFilter = "All" | EstimateDivision;
 type WorkflowFilter = "All" | "New" | "Completed";
 
-export function WalkthroughsPage() {
+export function WalkthroughsPage({ assessmentId, pricingReview = false }: { assessmentId?: string; pricingReview?: boolean }) {
+  const router = useRouter();
+  const back = () => router.push("/walkthroughs");
+  const openAssessment = (item: WalkthroughWithRelations) => router.push(`/walkthroughs?walkthroughId=${encodeURIComponent(item.id)}`);
+  const openPricing = (item: WalkthroughWithRelations) => router.push(`/walkthroughs?walkthroughId=${encodeURIComponent(item.id)}&review=pricing`);
   const { profile } = useAuth();
   const canArchive = ["Master Admin", "Administrator", "Manager"].includes(profile?.role ?? "");
   const [walkthroughs, setWalkthroughs] = useState<WalkthroughWithRelations[]>([]);
@@ -31,16 +36,9 @@ export function WalkthroughsPage() {
   const [search, setSearch] = useState("");
   const [division, setDivision] = useState<DivisionFilter>("All");
   const [workflow, setWorkflow] = useState<WorkflowFilter>("All");
-  const [active, setActive] = useState<WalkthroughWithRelations | null>(null);
-  const [reviewing, setReviewing] = useState<WalkthroughWithRelations | null>(null);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
 
   useEffect(() => { let mounted = true; void Promise.all([getWalkthroughs(), getProposals(), getServiceCatalog()]).then(([rows, nextProposals, nextCatalog]) => { if (mounted) { setWalkthroughs(rows); setProposals(nextProposals); setCatalog(nextCatalog); } }).catch((caught: unknown) => { console.error("Walkthrough load failed", caught); if (mounted) setError(message(caught, "Walkthroughs could not be loaded.")); }).finally(() => { if (mounted) setLoading(false); }); return () => { mounted = false; }; }, []);
-  useEffect(() => { const walkthroughId = new URLSearchParams(window.location.search).get("walkthroughId"); if (!walkthroughId) return; const selected = walkthroughs.find((item) => item.id === walkthroughId && item.estimate?.status !== "Declined"); if (selected) {
-    // Open the existing walkthrough requested by another workflow.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setActive(selected);
-  } }, [walkthroughs]);
 
   const activeProposalByWalkthrough = useMemo(() => new Map(proposals.filter((proposal) => proposal.walkthrough_id && !proposal.archived_at).map((proposal) => [proposal.walkthrough_id!, proposal])), [proposals]);
   const visible = useMemo(() => {
@@ -62,17 +60,38 @@ export function WalkthroughsPage() {
   useOperationalRealtime(["walkthroughs", "estimates", "proposals"], refresh);
   async function archiveItem(item: WalkthroughWithRelations) { if (!window.confirm("Archive this walkthrough?")) return; setUpdatingId(item.id); try { await archiveWalkthrough(item.id); await refresh("Walkthrough archived successfully."); } catch (caught) { setError(message(caught, "The walkthrough could not be archived.")); } finally { setUpdatingId(null); } }
 
+  if (assessmentId) {
+    if (loading) return <Loading />;
+    const assessment = walkthroughs.find(item => item.id === assessmentId && item.estimate?.status !== "Declined");
+    if (!assessment || (pricingReview && (!catalog || !["Completed", "Proposal Ready"].includes(assessment.status)))) {
+      return <section><Alert text={error ?? "This assessment is unavailable."} /><Link href="/walkthroughs">Back to Sales Assessments</Link></section>;
+    }
+    if (pricingReview && catalog) return <WalkthroughPricingReviewModal
+      key={assessment.id}
+      walkthrough={assessment}
+      catalog={catalog}
+      close={back}
+      approved={back}
+      returnUnavailableReason={!profile || !["Master Admin", "Administrator"].includes(profile.role) ? "Return to Assessment is restricted to Master Admin and Administrator pricing-review authority." : undefined}
+      returnToAssessment={async () => {
+        await returnWalkthroughPricingToAssessment(assessment.id);
+        router.push(`/walkthroughs?walkthroughId=${encodeURIComponent(assessment.id)}`);
+      }}
+    />;
+    return <WalkthroughFormModal key={assessment.id} page walkthrough={assessment}
+      onClose={back} onSaved={back} onArchived={back} onDeleted={back} />;
+  }
+
   return <>
     <header className="border-b border-[#143d1a]/10 pb-7 sm:pb-8"><p className="mb-3 text-[11px] font-extrabold uppercase tracking-[.2em] text-[#9a7a17]">Sales workspace</p><h1 className="text-3xl font-extrabold tracking-[-.04em] text-[#143d1a] sm:text-4xl">Sales Assessments</h1><p className="mt-3 max-w-2xl text-sm leading-6 text-neutral-600 sm:text-base">Qualify estimate requests, document contact, choose an assessment method, and move completed property assessments into the existing pricing review and proposal flow.</p></header>
     {notice && <Alert text={notice} success dismiss={() => setNotice(null)} />}{error && <Alert text={error} />}
     <section className="mt-6 rounded-2xl border border-[#143d1a]/10 bg-white p-4 shadow-sm"><div className="grid gap-3 md:grid-cols-3"><input aria-label="Search walkthroughs" type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search client, property, estimate, service, or assignee" className={filterClass} /><Filter label="Division" value={division} set={(value) => setDivision(value as DivisionFilter)} options={["All", "Residential", "Commercial"]} /><Filter label="Workflow" value={workflow} set={(value) => setWorkflow(value as WorkflowFilter)} options={["All", "New", "Completed"]} /></div></section>
     {loading ? <Loading /> : <main className="mt-4 space-y-4">
-      <section aria-labelledby="qualification-heading" className="rounded-xl border-2 border-[#143d1a]/25 bg-[#f3f7f1] p-3 shadow-sm sm:p-4"><div className="flex items-center justify-between gap-2"><div><p className="text-[10px] font-extrabold uppercase tracking-[.16em] text-[#9a7a17]">New · qualification / contacting</p><h2 id="qualification-heading" className="mt-0.5 text-base font-extrabold text-[#143d1a]">Active Sales Qualification</h2></div><span className="rounded-full border border-[#143d1a]/20 bg-white px-2.5 py-1 text-xs font-extrabold text-[#143d1a]">{qualifying.length}</span></div><div className="mt-2 grid gap-2 lg:grid-cols-2">{qualifying.map(item=><QualificationCard key={item.id} item={item} open={()=>setActive(item)}/>)}{qualifying.length===0&&<Empty text="No unscheduled assessments match these filters."/>}</div></section>
-      <section aria-labelledby="scheduled-heading" className="rounded-xl border-2 border-[#8eafa0] bg-white p-3 shadow-sm sm:p-4"><div className="flex items-center justify-between gap-2"><div><p className="text-[10px] font-extrabold uppercase tracking-[.16em] text-[#9a7a17]">Scheduled field work</p><h2 id="scheduled-heading" className="mt-0.5 text-base font-extrabold text-[#143d1a]">Upcoming Walkthroughs</h2></div><span className="rounded-full border border-[#143d1a]/20 bg-[#edf4ec] px-2.5 py-1 text-xs font-extrabold text-[#143d1a]">{scheduled.length}</span></div><div className="mt-2 space-y-3">{groups.map(([date, items]) => <DateGroup key={date} date={date} items={items} open={setActive} />)}{groups.length === 0 && <Empty text="No scheduled walkthroughs match these filters." />}</div></section>
-      <section aria-labelledby="completed-heading" className="rounded-2xl border border-[#143d1a]/10 bg-[#f5f7f4] p-4 sm:p-5"><div><p className="text-[10px] font-extrabold uppercase tracking-[.16em] text-[#9a7a17]">Completed — pricing review</p><h2 id="completed-heading" className="mt-1 text-xl font-extrabold text-[#143d1a]">Awaiting Proposal Submission</h2><p className="mt-1 text-sm text-neutral-500">These stay here until their linked proposal is sent.</p></div><div className="mt-4 grid gap-3 lg:grid-cols-2">{completed.map((item) => <CompletedCard key={item.id} item={item} proposal={activeProposalByWalkthrough.get(item.id)} busy={updatingId === item.id} canArchive={canArchive} open={() => setActive(item)} review={() => setReviewing(item)} archive={() => void archiveItem(item)} />)}{completed.length === 0 && <Empty text="No completed walkthroughs are awaiting proposal submission." />}</div></section>
+      <section aria-labelledby="qualification-heading" className="rounded-xl border-2 border-[#143d1a]/25 bg-[#f3f7f1] p-3 shadow-sm sm:p-4"><div className="flex items-center justify-between gap-2"><div><p className="text-[10px] font-extrabold uppercase tracking-[.16em] text-[#9a7a17]">New · qualification / contacting</p><h2 id="qualification-heading" className="mt-0.5 text-base font-extrabold text-[#143d1a]">Active Sales Qualification</h2></div><span className="rounded-full border border-[#143d1a]/20 bg-white px-2.5 py-1 text-xs font-extrabold text-[#143d1a]">{qualifying.length}</span></div><div className="mt-2 grid gap-2 lg:grid-cols-2">{qualifying.map(item=><QualificationCard key={item.id} item={item} open={()=>openAssessment(item)}/>)}{qualifying.length===0&&<Empty text="No unscheduled assessments match these filters."/>}</div></section>
+      <section aria-labelledby="scheduled-heading" className="rounded-xl border-2 border-[#8eafa0] bg-white p-3 shadow-sm sm:p-4"><div className="flex items-center justify-between gap-2"><div><p className="text-[10px] font-extrabold uppercase tracking-[.16em] text-[#9a7a17]">Scheduled field work</p><h2 id="scheduled-heading" className="mt-0.5 text-base font-extrabold text-[#143d1a]">Upcoming Walkthroughs</h2></div><span className="rounded-full border border-[#143d1a]/20 bg-[#edf4ec] px-2.5 py-1 text-xs font-extrabold text-[#143d1a]">{scheduled.length}</span></div><div className="mt-2 space-y-3">{groups.map(([date, items]) => <DateGroup key={date} date={date} items={items} open={openAssessment} />)}{groups.length === 0 && <Empty text="No scheduled walkthroughs match these filters." />}</div></section>
+      <section aria-labelledby="completed-heading" className="rounded-2xl border border-[#143d1a]/10 bg-[#f5f7f4] p-4 sm:p-5"><div><p className="text-[10px] font-extrabold uppercase tracking-[.16em] text-[#9a7a17]">Completed — pricing review</p><h2 id="completed-heading" className="mt-1 text-xl font-extrabold text-[#143d1a]">Awaiting Proposal Submission</h2><p className="mt-1 text-sm text-neutral-500">These stay here until their linked proposal is sent.</p></div><div className="mt-4 grid gap-3 lg:grid-cols-2">{completed.map((item) => <CompletedCard key={item.id} item={item} proposal={activeProposalByWalkthrough.get(item.id)} busy={updatingId === item.id} canArchive={canArchive} open={() => openAssessment(item)} review={() => openPricing(item)} archive={() => void archiveItem(item)} />)}{completed.length === 0 && <Empty text="No completed walkthroughs are awaiting proposal submission." />}</div></section>
     </main>}
-    {active && <WalkthroughFormModal walkthrough={active} onClose={() => setActive(null)} onSaved={() => { setActive(null); void refresh("Walkthrough updated successfully."); }} onArchived={() => { const archivedId = active.id; setActive(null); setWalkthroughs((current) => current.filter((item) => item.id !== archivedId)); void refresh("Assessment archived successfully."); }} onDeleted={() => { const deletedId=active.id;setActive(null);setWalkthroughs((current)=>current.filter((item)=>item.id!==deletedId));void refresh("Assessment permanently deleted."); }} />}
-    {reviewing && catalog && <WalkthroughPricingReviewModal walkthrough={reviewing} catalog={catalog} close={() => setReviewing(null)} approved={() => { setReviewing(null); void refresh("Walkthrough pricing approved."); }} returnUnavailableReason={!profile || !["Master Admin", "Administrator"].includes(profile.role) ? "Return to Assessment is restricted to Master Admin and Administrator pricing-review authority." : undefined} returnToAssessment={async () => { await returnWalkthroughPricingToAssessment(reviewing.id); setReviewing(null); await refresh("Walkthrough returned to assessment. The assigned executor can continue corrections from Field Walkthroughs."); }} />}
+
   </>;
 }
 
