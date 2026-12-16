@@ -12,7 +12,13 @@ export async function canPerformScheduledWalkthrough(id: string): Promise<boolea
   return data;
 }
 export async function saveAssignedFieldWalkthrough(id: string, measurements: FieldMeasurements, complete: boolean) {
-  const {error} = await getSupabaseClient().rpc("submit_assigned_field_walkthrough", {p_id:id,p_measurements:measurements,p_complete:complete});
+  const payload = {
+    ...measurements,
+    catalogAddons: measurements.catalogAddons?.map(({ id, catalogAddonId, name, quantity }) => ({
+      id, catalogAddonId, name, quantity,
+    })),
+  };
+  const {error} = await getSupabaseClient().rpc("submit_assigned_field_walkthrough", {p_id:id,p_measurements:payload,p_complete:complete});
   if(error) throw error;
 }
 export async function returnWalkthroughPricingToAssessment(id: string) {
