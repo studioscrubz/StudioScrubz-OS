@@ -5,10 +5,11 @@ import { validateManualTravelOverride } from "@/lib/pricing/profitability";
 import { calculateTravelProjection } from "@/lib/services/profitability";
 import type { ProfitabilityAdjustments, ProfitabilityProjection, ProfitabilitySettings, TravelProjection } from "@/types/profitability";
 
-export function ProfitabilityPanel({ projection, settings, destination, editable, priceEditable, integratedProjectCosts, projectPrice, onTravelChange, onAdjustmentsChange }: {
+export function ProfitabilityPanel({ projection, settings, destination, propertyId, editable, priceEditable, integratedProjectCosts, projectPrice, onTravelChange, onAdjustmentsChange }: {
   projection: ProfitabilityProjection;
   settings?: ProfitabilitySettings;
   destination?: string;
+  propertyId?: string;
   editable?: boolean;
   priceEditable?: boolean;
   integratedProjectCosts?: boolean;
@@ -44,7 +45,7 @@ export function ProfitabilityPanel({ projection, settings, destination, editable
   const route = async () => {
     if (!destination?.trim() || !onTravelChange || routing) return;
     setRouting(true); setRouteError(null);
-    try { onTravelChange({ ...(await calculateTravelProjection(destination)), travelingEmployeeCount: projection.cleanerCount }); }
+    try { onTravelChange({ ...(await calculateTravelProjection(destination, propertyId)), travelingEmployeeCount: projection.cleanerCount }); }
     catch (error) { setRouteError(error instanceof Error ? error.message : "Travel could not be calculated. Enter a manual override."); }
     finally { setRouting(false); }
   };
