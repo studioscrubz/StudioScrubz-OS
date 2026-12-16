@@ -1,5 +1,8 @@
 "use client";
 
+import { useRouter } from "next/navigation";
+import Link from "next/link";
+
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { canPerformScheduledWalkthrough, getAssignedFieldWalkthroughs, saveAssignedFieldWalkthrough } from "@/lib/services/fieldWalkthroughs";
@@ -23,28 +26,24 @@ import { CatalogAddonPicker } from "@/components/serviceCatalog/CatalogAddonPick
 import type { WalkthroughWithRelations } from "@/types/walkthrough";
 import { hasOperationalRecordOverride } from "@/lib/auth/permissions";
 
-export function FieldWalkthroughsPage() {
+export function FieldWalkthroughsPage({ assessmentId }: { assessmentId?: string }) {
+  const router = useRouter();
   const { profile } = useAuth();
   const masterAdmin = hasOperationalRecordOverride(profile);
 
   const [rows, setRows] = useState<FieldWalkthrough[]>([]);
-  const [active, setActive] = useState<FieldWalkthrough | null>(null);
   const [activeCanEdit, setActiveCanEdit] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
+  const [draftSaved, setDraftSaved] = useState(false);
   const [catalog, setCatalog] = useState<ServiceCatalogBundle | null>(null);
-
-  async function refresh() {
-    setRows(await getAssignedFieldWalkthroughs());
-  }
 
   useEffect(() => {
     let live = true;
 
-    Promise.all([getAssignedFieldWalkthroughs(), getServiceCatalog()])
-      .then(([data, nextCatalog]) => {
-        if (live) { setRows(data); setCatalog(nextCatalog); }
+    Promise.all([getAssignedFieldWalkthroughs(), getServiceCatalog(), assessmentId ? canPerformScheduledWalkthrough(assessmentId) : false])
+      .then(([data, nextCatalog, canEdit]) => {
+        if (live) { setRows(data); setCatalog(nextCatalog); setActiveCanEdit(canEdit); }
       })
       .catch(() => {
         if (live) setError("Assigned walkthroughs could not be loaded.");
@@ -56,25 +55,28 @@ export function FieldWalkthroughsPage() {
     return () => {
       live = false;
     };
-  }, []);
+  }, [assessmentId]);
 
-  async function open(id: string) {
-    try {
-      const fresh = await getAssignedFieldWalkthroughs();
-      setRows(fresh);
+  function open(id: string) {
+    router.push(`/field-walkthroughs?walkthroughId=${encodeURIComponent(id)}`);
+  }
 
-      const row = fresh.find(item => item.id === id);
-
-      if (row) {
-        const canEdit = await canPerformScheduledWalkthrough(row.id);
-        setActiveCanEdit(canEdit);
-        setActive(row);
-      } else {
-        setError("This walkthrough is no longer assigned and scheduled for you.");
-      }
-    } catch {
-      setError("Could not verify the current assignment. Please reload.");
-    }
+  if (assessmentId) {
+    if (loading) return <p role="status">Loading walkthrough…</p>;
+    const assessment = rows.find(item => item.id === assessmentId);
+    if (error || !assessment) return <section>
+      <p role="alert">{error || "This walkthrough is no longer assigned and scheduled for you."}</p>
+      <Link href="/field-walkthroughs">Back to Assigned Walkthroughs</Link>
+    </section>;
+    const back = () => router.push("/field-walkthroughs");
+    return <>
+      {draftSaved && <p role="status" className="text-sm font-semibold">Field observations saved.</p>}
+      <FieldForm key={assessment.id} row={assessment} catalog={catalog}
+      readOnly={!activeCanEdit} close={back} saved={async complete => {
+        if (complete) back();
+        else setDraftSaved(true);
+      }} />
+    </>;
   }
 
   return (
@@ -95,11 +97,6 @@ export function FieldWalkthroughsPage() {
         </p>
       )}
 
-      {notice && (
-        <p role="status" className="mt-4 text-[#143d1a]">
-          {notice}
-        </p>
-      )}
 
       {loading ? (
         <p className="mt-6">Loading...</p>
@@ -141,33 +138,6 @@ export function FieldWalkthroughsPage() {
         </div>
       )}
 
-      {active && (
-        <FieldForm
-          key={active.id}
-          row={active}
-          catalog={catalog}
-          readOnly={!activeCanEdit}
-          close={() => {
-            setActive(null);
-            setActiveCanEdit(false);
-          }}
-          saved={async complete => {
-            setActive(null);
-            setActiveCanEdit(false);
-            setNotice(
-              complete
-                ? "Walkthrough submitted and completed."
-                : "Field observations saved."
-            );
-
-            try {
-              await refresh();
-            } catch {
-              setError("Saved, but the list could not refresh. Reload the page.");
-            }
-          }}
-        />
-      )}
     </>
   );
 }
@@ -407,10 +377,8 @@ function FieldForm({
   }
 
   return (
-    <div className="fixed inset-0 z-[75] overflow-y-auto bg-black/60 p-4">
+    <div className="py-4 sm:py-6">
       <section
-        role="dialog"
-        aria-modal="true"
         aria-label="Field walkthrough"
         className="mx-auto max-w-4xl rounded-2xl bg-white p-6"
       >
