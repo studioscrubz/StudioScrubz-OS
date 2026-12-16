@@ -45,9 +45,8 @@ export async function POST(request: Request) {
     const { data: cached } = await admin.from("profitability_route_cache").select("route").eq("cache_key", cacheKey).gt("expires_at", new Date().toISOString()).maybeSingle();
     if (cached?.route) return Response.json({ travel: routeFromCache(cached.route, base) });
 
-    const origin = await geocode(settings.travelOrigin, apiKey);
-    const target = await geocode(normalizedDestination, apiKey);
-    if (!confidentlyVerified([target])) return Response.json({ travel: unavailable(base, "The destination address could not be confidently verified. Enter a manual mileage and duration override.") });
+    const origin = await geocode(settings.travelOrigin, apiKey, "origin");
+    const target = await geocode(normalizedDestination, apiKey, "destination");
     const url = new URL("https://api.geoapify.com/v1/routing");
     url.searchParams.set("waypoints", `${origin.latitude},${origin.longitude}|${target.latitude},${target.longitude}`);
     url.searchParams.set("mode", "drive");
@@ -73,7 +72,7 @@ export async function POST(request: Request) {
   }
 }
 
-async function geocode(address: string, apiKey: string) {
+async function geocode(address: string, apiKey: string, endpoint: "origin" | "destination") {
   const url = new URL("https://api.geoapify.com/v1/geocode/search");
   url.searchParams.set("text", address);
   url.searchParams.set("filter", "countrycode:us");
@@ -81,7 +80,7 @@ async function geocode(address: string, apiKey: string) {
   url.searchParams.set("limit", "2");
   url.searchParams.set("apiKey", apiKey);
   const candidates = parseGeocodingResponse(await provider(url));
-  if (!confidentlyVerified(candidates)) throw new Error("The route origin or destination could not be confidently verified.");
+  if (!confidentlyVerified(candidates)) throw new Error(`The route ${endpoint} could not be confidently verified. Check the ${endpoint === "origin" ? "company travel address in Profitability Settings" : "linked property address"}.`);
   return candidates[0];
 }
 
