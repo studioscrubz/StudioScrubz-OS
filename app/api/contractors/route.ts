@@ -1012,7 +1012,7 @@ export async function POST(request:Request){
    if(!data)return noCache({ok:true,alreadyApproved:true});
    await audited(ctx,{companyId:opp.company_id,opportunityId:opp.id,type:"Quality Review Approved",
     detail:{jobId:job.id}});
-   await notify(ctx,"Job quality review completed",`Job ${opp.opportunity_number} passed StudioScrubz quality review.`,
+   await notify(ctx,qualityReviewCompletedSubject,`Job ${opp.opportunity_number} passed StudioScrubz quality review.`,
     opp.company_id,opp.id,"contractor");
    return noCache({ok:true});
   }
@@ -1234,11 +1234,18 @@ async function contractorAppointmentDetails(
  return fields.flatMap(([label,value])=>value?[label?`${label}: ${value}`:value]:[]);
 }
 
+const qualityReviewCompletedSubject = "Job quality review completed";
+
 async function notify(ctx:ContractorContext,subject:string,message:string|((companyName:string)=>string),companyId:string,opportunityId:string|undefined,to:"internal"|"contractor",eventKey:string=crypto.randomUUID()){
  try{
   const db=ctx.admin;
   const {data:company}=await db.from("contractor_companies").select("name,contact_email,operations_email,assigned_manager_id,client_id").eq("id",companyId).single();
   if(!company)return;
+  if (to === "contractor" && subject === qualityReviewCompletedSubject &&
+      (isLjContractor(company.name, company.contact_email ?? null) ||
+       isLjContractor(company.name, company.operations_email ?? null))) {
+   return;
+  }
   let recipient=(company.operations_email||company.contact_email) as string;
   if(to==="internal"){
    const {data:manager}=company.assigned_manager_id?await db.from("user_profiles").select("email").eq("id",company.assigned_manager_id).maybeSingle():{data:null};
