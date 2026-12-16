@@ -17,11 +17,11 @@ export async function saveProfitabilitySettings(settings: ProfitabilitySettings)
   return validateProfitabilitySettings(data);
 }
 
-export async function calculateTravelProjection(destination: string): Promise<TravelProjection> {
+export async function calculateTravelProjection(destination: string, propertyId?: string): Promise<TravelProjection> {
   const response = await fetch("/api/profitability/travel", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ destination }),
+    body: JSON.stringify({ destination, propertyId }),
   });
   const body = await response.json() as { travel?: TravelProjection; error?: string };
   if (!response.ok || !body.travel) throw new Error(body.error || "Travel could not be calculated.");
