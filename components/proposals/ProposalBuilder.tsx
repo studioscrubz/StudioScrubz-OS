@@ -1035,6 +1035,7 @@ export function ProposalBuilder({
           projection={proposalProfitability}
           settings={profitabilitySettings ?? undefined}
           destination={routeDestination}
+          propertyId={property?.id}
           editable
           priceEditable
           onAdjustmentsChange={setProposalExpenseOverrides}
