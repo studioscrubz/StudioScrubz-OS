@@ -22,17 +22,22 @@ export async function POST(request: Request) {
     const estimateId = typeof submitted.estimate_id === "string" ? submitted.estimate_id : null;
     const walkthroughId = typeof submitted.walkthrough_id === "string" ? submitted.walkthrough_id : null;
     let source: EstimateResult | null = null;
-    if (estimateId) {
+    if (walkthroughId) {
+      const { data, error } = await admin.from("walkthroughs").select("pricing_review,pricing_reviewed_at,status,estimate_id,client_id,property_id").eq("id", walkthroughId).single();
+      if (error) throw error;
+      if ((estimateId && estimateId !== data.estimate_id)
+        || (submitted.client_id ?? null) !== data.client_id
+        || (submitted.property_id ?? null) !== data.property_id) {
+        return Response.json({ error: "The Proposal must match its source Walkthrough and property." }, { status: 409 });
+      }
+      const review = data.pricing_review as { estimateResult?: EstimateResult } | null;
+      if (!data.pricing_reviewed_at || !review?.estimateResult || !["Completed","Proposal Ready"].includes(data.status)) return Response.json({ error: "Management pricing review is required before Sales can build this Proposal." }, { status: 409 });
+      source = review.estimateResult;
+    } else if (estimateId) {
       const { data, error } = await admin.from("estimates").select("result,approval_status,approved_pricing_snapshot").eq("id", estimateId).single();
       if (error) throw error;
       if (data.approval_status !== "Approved" || !data.approved_pricing_snapshot) return Response.json({ error: "The source Estimate must be approved before Sales can build a Proposal." }, { status: 409 });
       source = data.result as EstimateResult;
-    } else if (walkthroughId) {
-      const { data, error } = await admin.from("walkthroughs").select("pricing_review,status").eq("id", walkthroughId).single();
-      if (error) throw error;
-      const review = data.pricing_review as { estimateResult?: EstimateResult } | null;
-      if (!review?.estimateResult || !["Completed","Proposal Ready"].includes(data.status)) return Response.json({ error: "Management pricing review is required before Sales can build this Proposal." }, { status: 409 });
-      source = review.estimateResult;
     }
     if (!source) return Response.json({ error: "An approved Estimate or reviewed Walkthrough is required." }, { status: 400 });
     const perVisitTotal = finiteNonnegative(result.perVisitTotal, "Proposal price");
