@@ -45,7 +45,7 @@ export function PublicInvoicePage({ token, paymentPending = false }: { token: st
   if (loading) return <Shell><p className="p-8">Loading your Invoice...</p></Shell>;
   if (error || !invoice) return <Shell><div className="p-8"><h1 className="text-2xl font-bold text-[#143d1a]">Invoice unavailable</h1><p className="mt-3 text-neutral-600">{error}</p></div></Shell>;
   const depositDueCents = outstandingInvoiceDepositCents(invoice.total, invoice.amount_paid, Boolean(invoice.deposit_requested));
-  const payable = invoice.balance_due > 0 && !["Draft", "Paid", "Cancelled", "Archived"].includes(invoice.status);
+  const payable = !invoice.customer_notes?.includes("Payment method: Zelle only.") && invoice.balance_due > 0 && !["Draft", "Paid", "Cancelled", "Archived"].includes(invoice.status);
   const awaitingConfirmation = confirmationState === "checking" || confirmationState === "delayed";
   const paid = invoice.status === "Paid" || invoice.balance_due <= 0;
   const totalReceived = invoice.payments.reduce((sum, payment) => sum + payment.received_amount, 0);
