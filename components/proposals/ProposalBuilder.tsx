@@ -1,4 +1,6 @@
 "use client";
+
+import { formatJobServiceAddress } from "@/types/job";
 /* eslint-disable react-hooks/static-components -- legacy one-line builder slot is selected by record persistence state */
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -304,6 +306,7 @@ export function ProposalBuilder({
       : undefined;
   const client = source?.client;
   const property = source?.property;
+  const routeDestination = formatJobServiceAddress(property ?? null);
   const proposalDivision = source?.division ?? proposal?.division;
   const resolvedServiceName =
     serviceName ||
@@ -416,7 +419,7 @@ export function ProposalBuilder({
     finalPriceAdjustmentLabel: adjustmentLabel.trim() || null,
   };
   const proposalProfitability = canViewProfitability && profitabilitySettings && sourceProfitability
-    ? calculateProposalProfitability({ result, source: sourceProfitability, settings: profitabilitySettings, propertyAddress: property?.address ?? "", expenses: proposalExpenseOverrides, travelOverride: proposalTravelOverride })
+    ? calculateProposalProfitability({ result, source: sourceProfitability, settings: profitabilitySettings, propertyAddress: routeDestination, expenses: proposalExpenseOverrides, travelOverride: proposalTravelOverride })
     : null;
   useEffect(() => {
     if (proposal || !sourceId) return;
@@ -1031,7 +1034,7 @@ export function ProposalBuilder({
         {canViewProfitability && proposalProfitability && <ProfitabilityPanel
           projection={proposalProfitability}
           settings={profitabilitySettings ?? undefined}
-          destination={property?.address ?? ""}
+          destination={routeDestination}
           editable
           priceEditable
           onAdjustmentsChange={setProposalExpenseOverrides}
