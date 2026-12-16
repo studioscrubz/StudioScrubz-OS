@@ -2516,7 +2516,9 @@ export interface Database {
       submit_assigned_field_walkthrough: {
         Args: {
           p_id: string;
-          p_measurements: FieldMeasurements;
+          p_measurements: Omit<FieldMeasurements, "catalogAddons"> & {
+            catalogAddons?: Array<{ id: string; catalogAddonId: string; name: string; quantity?: number }>;
+          };
           p_complete: boolean;
         };
         Returns: undefined;
