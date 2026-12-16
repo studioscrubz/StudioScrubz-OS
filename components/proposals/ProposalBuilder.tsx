@@ -306,7 +306,7 @@ export function ProposalBuilder({
       : undefined;
   const client = source?.client;
   const property = source?.property;
-  const routeDestination = formatJobServiceAddress(property ?? null);
+  const routeDestination = formatJobServiceAddress(property ? { ...property, address_line_2: null } : null);
   const proposalDivision = source?.division ?? proposal?.division;
   const resolvedServiceName =
     serviceName ||
