@@ -2,10 +2,11 @@ import "server-only";
 /* eslint-disable @typescript-eslint/no-explicit-any -- new migration-backed cache is intentionally unavailable to generated types until applied. */
 import { createHash } from "node:crypto";
 import { hasPermission } from "@/lib/auth/permissions";
-import { confidentlyVerified, normalizePropertyAddress, parseGeocodingResponse, parseRoutingResponse } from "@/lib/porterGeoapify";
+import { confidentlyVerified, normalizePropertyAddress, parseGeocodingResponse, parseRoutingResponse, validCoordinate } from "@/lib/porterGeoapify";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { validateProfitabilitySettings } from "@/lib/pricing/profitabilitySettings";
+import { formatJobServiceAddress } from "@/types/job";
 import type { UserProfile } from "@/types/auth";
 import type { TravelProjection } from "@/types/profitability";
 
@@ -21,14 +22,30 @@ export async function POST(request: Request) {
     const { data: profileRow, error: profileError } = await session.from("user_profiles").select("*").eq("id", auth.user.id).single();
     const profile = profileRow as UserProfile | null;
     if (profileError || !profile || !hasPermission(profile, "finances.view")) return Response.json({ error: "Internal profitability access is required." }, { status: 403 });
-    const raw = await request.json() as { destination?: unknown };
-    const destination = typeof raw.destination === "string" ? raw.destination.trim() : "";
+    const raw = await request.json() as { destination?: unknown; propertyId?: unknown };
+    let destination = typeof raw.destination === "string" ? raw.destination.trim() : "";
     if (destination.length > 500) return Response.json({ error: "The destination address is too long." }, { status: 400 });
 
     const admin = createSupabaseAdminClient() as unknown as any;
     const { data: settingsRow, error: settingsError } = await admin.from("profitability_settings").select("settings").eq("singleton", true).single();
     if (settingsError || !settingsRow) throw new Error("Profitability settings are unavailable.");
     const settings = validateProfitabilitySettings(settingsRow.settings);
+    let savedTarget: { latitude: number; longitude: number } | null = null;
+    if (raw.propertyId !== undefined) {
+      if (typeof raw.propertyId !== "string" || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(raw.propertyId)) {
+        return Response.json({ error: "The linked property is invalid." }, { status: 400 });
+      }
+      const { data: property, error: propertyError } = await session.from("properties")
+        .select("address,city,state,zip").eq("id", raw.propertyId).is("archived_at", null).maybeSingle();
+      if (propertyError || !property) return Response.json({ error: "The linked property is unavailable." }, { status: 404 });
+      destination = formatJobServiceAddress({ ...property, address_line_2: null });
+      const { data: gps, error: gpsError } = await admin.from("jobsite_geofence_settings")
+        .select("latitude,longitude").eq("property_id", raw.propertyId).eq("enabled", true).maybeSingle();
+      if (gpsError) throw new Error("Saved property GPS could not be loaded.");
+      if (gps?.latitude != null && gps.longitude != null && validCoordinate(Number(gps.latitude), Number(gps.longitude))) {
+        savedTarget = { latitude: Number(gps.latitude), longitude: Number(gps.longitude) };
+      }
+    }
     let normalizedDestination: string;
     try { normalizedDestination = normalizePropertyAddress([destination]); }
     catch (error) { return Response.json({ error: error instanceof Error ? error.message : "Enter a complete destination address." }, { status: 400 }); }
@@ -41,12 +58,12 @@ export async function POST(request: Request) {
     };
     const apiKey = process.env.GEOAPIFY_API_KEY;
     if (!apiKey) return Response.json({ travel: unavailable(base, "Geoapify is not configured. Enter a manual mileage and duration override; travel costs remain unverified.") });
-    const cacheKey = stableKey(settings.travelOrigin, normalizedDestination);
+    const cacheKey = stableKey(settings.travelOrigin, savedTarget ? `${normalizedDestination}\n${savedTarget.latitude},${savedTarget.longitude}` : normalizedDestination);
     const { data: cached } = await admin.from("profitability_route_cache").select("route").eq("cache_key", cacheKey).gt("expires_at", new Date().toISOString()).maybeSingle();
     if (cached?.route) return Response.json({ travel: routeFromCache(cached.route, base) });
 
     const origin = await geocode(settings.travelOrigin, apiKey, "origin");
-    const target = await geocode(normalizedDestination, apiKey, "destination");
+    const target = savedTarget ?? await geocode(normalizedDestination, apiKey, "destination");
     const url = new URL("https://api.geoapify.com/v1/routing");
     url.searchParams.set("waypoints", `${origin.latitude},${origin.longitude}|${target.latitude},${target.longitude}`);
     url.searchParams.set("mode", "drive");
