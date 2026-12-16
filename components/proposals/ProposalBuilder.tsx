@@ -1030,6 +1030,10 @@ export function ProposalBuilder({
           saving={saving}
           save={save}
           editing={Boolean(proposal)}
+          error={error}
+          pricingReviewHref={!proposal && walkthrough && !walkthrough.pricing_review
+            ? `/walkthroughs?walkthroughId=${encodeURIComponent(walkthrough.id)}&review=pricing`
+            : undefined}
         />
         {canViewProfitability && proposalProfitability && <ProfitabilityPanel
           projection={proposalProfitability}
@@ -1182,11 +1186,15 @@ function Summary({
   saving,
   save,
   editing,
+  error,
+  pricingReviewHref,
 }: {
   r: ReturnType<typeof calculateProposal>;
   saving: boolean;
   save: () => Promise<void>;
   editing: boolean;
+  error: string | null;
+  pricingReviewHref?: string;
 }) {
   const { profile } = useAuth();
   const purchasedAddonTotal = r.adjustments
@@ -1261,6 +1269,10 @@ function Summary({
           </div>
         ))}
       </dl>
+      {pricingReviewHref && <p className="mt-5 text-sm">
+        Approve the walkthrough price before saving. <a className="font-bold underline" href={pricingReviewHref}>Open Pricing Review</a>
+      </p>}
+      {error && <p role="alert" className="mt-4 rounded-lg bg-white p-3 text-sm font-semibold text-red-800">{error}</p>}
       <button
         type="button"
         disabled={saving}
