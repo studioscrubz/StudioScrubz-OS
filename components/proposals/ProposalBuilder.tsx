@@ -1198,7 +1198,7 @@ function Summary({
       (r.frequencyDiscount ?? 0) - (r.inheritedManualDiscount ?? 0) - r.manualDiscount,
   );
   return (
-    <aside className="sticky top-6 rounded-2xl bg-[#143d1a] p-6 text-white">
+    <aside className="min-w-0 self-start rounded-2xl bg-[#143d1a] p-6 text-white">
       <p className="text-xs font-bold uppercase tracking-widest text-[#d4af37]">
         Proposal Summary
       </p>
