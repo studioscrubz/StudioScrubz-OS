@@ -11,7 +11,7 @@ export async function POST(_request: Request, context: RouteContext<"/api/public
     const { data: invoice, error } = await admin.from("invoices").select("id,invoice_number,status,total,customer_notes,deposit_requested,client_access_token_expires_at,archived_at").eq("client_access_token", token).maybeSingle();
     if (error) throw error;
     if (!invoice || invoice.archived_at || invoice.client_access_token_expires_at && Date.parse(invoice.client_access_token_expires_at) <= Date.now()) return Response.json({ error: "Invoice link is invalid, expired, or unavailable." }, { status: 404 });
-    if (invoice.customer_notes?.includes("Payment method: Zelle only.")) {
+    if (invoice.customer_notes?.match(/Payment method: Zelle(?: only|, unless previously agreed upon)\./)) {
       return Response.json({ error: "Please pay by Zelle using the instructions on your invoice." }, { status: 409 });
     }
     const { data: payments, error: paymentsError } = await admin.from("payments").select("amount").eq("invoice_id", invoice.id).is("voided_at", null);
