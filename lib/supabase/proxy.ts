@@ -36,6 +36,7 @@ export async function updateSession(request: NextRequest, { partnerEntry = false
   const isPublicDocument = request.nextUrl.pathname === "/request-estimate"
     || request.nextUrl.pathname === "/api/webhooks/square"
     || request.nextUrl.pathname === "/api/public/agreements/accept"
+    || ["/api/public/proposals/accept", "/api/public/proposals/view", "/api/public/proposals/decline"].includes(request.nextUrl.pathname)
     || request.nextUrl.pathname === "/api/public/careers/lead-generator"
     || request.nextUrl.pathname.startsWith("/api/public/request-estimate")
     || request.nextUrl.pathname.startsWith("/api/public/assessments/")
