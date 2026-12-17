@@ -441,7 +441,7 @@ export function ContractorManagement({view}: {view:ContractorView}){
       <div className="mt-2 whitespace-pre-wrap text-xs">{LJ_STOREFRONT_SCOPE}</div>
     </details>}
     {selectedCompany.scope_catalog&&<details className="rounded-lg border p-3">
-      <summary className="cursor-pointer font-bold text-[#143d1a]">Rose Company — saved cleaning scope</summary>
+      <summary className="cursor-pointer font-bold text-[#143d1a]">{selectedCompany.name} — saved cleaning scope</summary>
       <p className="mt-2 text-xs text-neutral-600">Source: {selectedCompany.scope_catalog.source} · {selectedCompany.scope_catalog.version}. Included tasks and exclusions automatically populate new job opportunities.</p>
       {selectedCompany.scope_catalog.services.map(service=><details key={service} className="mt-2 rounded-lg border p-2">
         <summary className="cursor-pointer text-sm font-semibold">{service}</summary>
