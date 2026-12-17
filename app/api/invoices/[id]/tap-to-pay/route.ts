@@ -19,7 +19,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       return Response.json({ error: "This invoice is not eligible for Tap to Pay." }, { status: 409 });
     }
     if (/\bbrava\b/i.test(invoice.client_name ?? "") ||
-        /\b(?:zelle\s+only|only\s+(?:via\s+|by\s+)?zelle)\b/i.test(`${invoice.terms ?? ""} ${invoice.customer_notes ?? ""}`)) {
+        /\b(?:zelle(?:\s+only|, unless previously agreed upon)|only\s+(?:via\s+|by\s+)?zelle)\b/i.test(`${invoice.terms ?? ""} ${invoice.customer_notes ?? ""}`)) {
       return Response.json({ error: "This invoice requires Zelle." }, { status: 409 });
     }
     const admin = createSupabaseAdminClient();
