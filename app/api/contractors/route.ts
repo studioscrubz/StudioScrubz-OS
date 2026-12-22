@@ -415,7 +415,9 @@ export async function GET(request:Request){
    const previewId=ctx.type==="internal"?uuid(params.get("previewCompanyId")):ctx.companyId;
    const {data:category,error:categoryError}=await ctx.admin.from("contractor_companies").select("contractor_division").eq("id",previewId).single();
    if(categoryError||!category)throw categoryError??new ContractorAccessError("Contractor division unavailable.",503);
-   try{return noCache(await getContractorMonthlyAvailability(params.get("month")??"",building,category.contractor_division as ContractorDivision));}
+   const requestedDivision=params.get("division");
+   if(requestedDivision&&(!validContractorDivision(requestedDivision)||(previewId!=="26bbccfe-91e3-405f-85b8-1ad1f513ae4f"&&requestedDivision!==category.contractor_division)))throw new ContractorAccessError("Booking division unavailable.",403);
+   try{return noCache(await getContractorMonthlyAvailability(params.get("month")??"",building,(requestedDivision??category.contractor_division) as ContractorDivision));}
    catch(error){
     if(error instanceof Error&&/Select a valid calendar month|supports this month/.test(error.message))
      throw new ContractorAccessError(error.message,400);
@@ -440,7 +442,9 @@ export async function GET(request:Request){
    const {data,error}=await ctx.admin.from("contractor_opportunities").select("id,requested_time")
     .eq("requested_date",date).not("requested_time","is",null).not("status","in","(Declined,Cancelled)");
    if(error)throw error;
-   return noCache({division:division.contractor_division,unavailable:data.filter(row=>row.id!==ownRequestId).map(row=>row.requested_time?.slice(0,5))});
+   const requestedDivision=params.get("division");
+   if(requestedDivision&&(!validContractorDivision(requestedDivision)||(ctx.companyId!=="26bbccfe-91e3-405f-85b8-1ad1f513ae4f"&&requestedDivision!==division.contractor_division)))throw new ContractorAccessError("Booking division unavailable.",403);
+   return noCache({division:requestedDivision??division.contractor_division,unavailable:data.filter(row=>row.id!==ownRequestId).map(row=>row.requested_time?.slice(0,5))});
   }
   if(view==="job-options"){
    requirePartner(ctx);
@@ -705,7 +709,7 @@ export async function POST(request:Request){
    const {data:submissionCompany,error:divisionLoadError}=await db.from("contractor_companies")
     .select("contractor_division").eq("id",companyId).single();
    if(divisionLoadError||!submissionCompany)throw divisionLoadError??new ContractorAccessError("Contractor division unavailable.",503);
-   const division=submissionCompany.contractor_division as ContractorDivision;
+   const division=(companyId==="26bbccfe-91e3-405f-85b8-1ad1f513ae4f"&&validContractorDivision(type)?type:submissionCompany.contractor_division) as ContractorDivision;
    if(!contractorDateAllowed(division,date))throw new ContractorAccessError("Residential bookings are unavailable on this date. Please choose an available date.",400);
    if(type!==division)throw new ContractorAccessError(`This is a ${division.toLowerCase()} contractor account. Choose ${division.toLowerCase()} service.`,400);
    const cleanersRequested=Math.max(1,Math.min(100,Math.trunc(Number(input.cleaners)||1)));
