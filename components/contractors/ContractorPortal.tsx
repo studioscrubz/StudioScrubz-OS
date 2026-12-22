@@ -60,7 +60,7 @@ export function ContractorPortal(){
   if(res.status===401){router.replace(contractorPage("/login"));return;}
   if(!res.ok){setData(null);throw new Error(body.error??"Company account unavailable");}
   if(!["Member","Company Admin"].includes(body.role))throw new Error("Contractor portal access is required.");
-  setPropertyType(body.company.contractor_division==="Commercial"?"Commercial":"Residential");
+  if(body.company.id!=="26bbccfe-91e3-405f-85b8-1ad1f513ae4f")setPropertyType(body.company.contractor_division==="Commercial"?"Commercial":"Residential");
   setData(body);setOpportunityId(current=>body.opportunities?.some((request:Opportunity)=>request.id===current)?current:"");
  },[router]);
  useEffect(()=>{let alive=true;void reload().catch(e=>{if(alive)setError(e instanceof Error?e.message:"Portal unavailable")}).finally(()=>{if(alive)setLoading(false)});return()=>{alive=false};},[reload]);
@@ -85,15 +85,17 @@ export function ContractorPortal(){
  },[tab,jobOptionsRetry]);
  const [bookingTimes,setBookingTimes]=useState<{key:string;unavailable:string[]}|null>(null);
  const [bookingError,setBookingError]=useState("");
- const contractorDivision=data?.company.contractor_division??"Residential";
+ const dualDivision=data?.company.id==="26bbccfe-91e3-405f-85b8-1ad1f513ae4f";
+ const contractorDivision:ContractorDivision=dualDivision?(propertyType==="Commercial"?"Commercial":"Residential"):(data?.company.contractor_division??"Residential");
+ const switchDivision=(division:ContractorDivision)=>{setPropertyType(division);setServiceType("");setScopeItems([]);setAddons([]);setScopeDetails("");setRequestedDate("");setRequestedTime("");};
  const estimatedDurationMinutes=Math.max(1,Math.ceil((Number(hours)||2)/(Math.max(1,Number(cleaners)||1))*60));
  const [bookingRetry,setBookingRetry]=useState(0);
- const bookingKey=`${requestedDate}:${editing?.id??""}:${bookingRetry}`;
+ const bookingKey=`${contractorDivision}:${requestedDate}:${editing?.id??""}:${bookingRetry}`;
  const blockedTimes=bookingTimes?.key===bookingKey?bookingTimes.unavailable:null;
  useEffect(()=>{
   if(tab!=="submit"||!requestedDate)return;
   const controller=new AbortController();
-  const params=new URLSearchParams({view:"booking-times",date:requestedDate});
+  const params=new URLSearchParams({view:"booking-times",date:requestedDate,division:contractorDivision});
   if(editing?.id)params.set("editId",editing.id);
   setBookingError("");
   void fetch(`/api/contractors?${params}`,{cache:"no-store",signal:controller.signal}).then(async response=>{
@@ -132,7 +134,7 @@ export function ContractorPortal(){
   requestAnimationFrame(()=>document.getElementById("contractor-requests")?.scrollIntoView({block:"start"}));
  }
  const resetJobForm=()=>{
-  setEditing(null);setWorkOrder(null);setPropertyName("");setPropertyType("Residential");setServiceType("");setAddress(blankAddress);
+  setEditing(null);setWorkOrder(null);setPropertyName("");setPropertyType(data?.company.contractor_division??"Residential");setServiceType("");setAddress(blankAddress);
   setSquareFeet("");setBedrooms("");setBathrooms("");setScopeItems([]);setScopeDetails("");setAddons([]);
   setCondition("");setRequestedDate("");setRequestedTime("");setHours("");setCleaners("2");setAmount("");setBasis("Flat Price");setInstructions("");setAccess("");
  };
@@ -183,7 +185,8 @@ export function ContractorPortal(){
    {data&&tab==="company"&&<ContractorInsurance key={data.company.id} companyId={data.company.id} companyName={data.company.name}/>}
    {data&&(tab==="company")&&<PaymentProtection companyId={data.company.id} companyName={data.company.name} partner canSign={data.role==="Company Admin"}/>}
     {!data&&<p>Company membership is not active. Contact StudioScrubz Operations to request access.</p>}
-   {data&&tab==="calendar"&&<ContractorAvailabilityCalendar
+   {dualDivision&&tab==="calendar"&&<label className="block font-bold">Booking division<select className={input} value={contractorDivision} onChange={e=>switchDivision(e.target.value as ContractorDivision)}><option>Residential</option><option>Commercial</option></select></label>}
+    {data&&tab==="calendar"&&<ContractorAvailabilityCalendar key={contractorDivision} division={contractorDivision}
     requestDurationMinutes={estimatedDurationMinutes}
     onChoose={(date,time)=>{
      setRequestedDate(date);setRequestedTime(time);setBookingRetry(value=>value+1);

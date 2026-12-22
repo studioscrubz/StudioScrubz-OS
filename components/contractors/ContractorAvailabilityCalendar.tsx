@@ -24,8 +24,8 @@ function shiftMonth(month:string,amount:number){
  const d=new Date(Date.UTC(year,m-1+amount,1));
  return `${d.getUTCFullYear()}-${String(d.getUTCMonth()+1).padStart(2,"0")}`;
 }
-export function ContractorAvailabilityCalendar({onChoose,chosenDate,previewCompanyId,building,requestDurationMinutes=120}:{
- onChoose?:(date:string,time:string)=>void;chosenDate?:string;previewCompanyId?:string;building?:BuildingAddress;requestDurationMinutes?:number;
+export function ContractorAvailabilityCalendar({onChoose,chosenDate,previewCompanyId,building,division,requestDurationMinutes=120}:{
+ onChoose?:(date:string,time:string)=>void;chosenDate?:string;previewCompanyId?:string;division?:ContractorDivision;building?:BuildingAddress;requestDurationMinutes?:number;
 }){
  const [month,setMonth]=useState(()=>chosenDate?.slice(0,7)||pacificMonth());
  const [selected,setSelected]=useState(chosenDate||"");
@@ -39,7 +39,7 @@ export function ContractorAvailabilityCalendar({onChoose,chosenDate,previewCompa
  const maxMonth=useMemo(()=>shiftMonth(pacificMonth(),12),[]);
  useEffect(()=>{
   const controller=new AbortController();
-  void fetch("/api/contractors?"+new URLSearchParams({view:"availability-month",month,...(previewCompanyId?{previewCompanyId}:{}),...(building?.address&&(building.city||building.zip)?{street:building.address,city:building.city??"",state:building.state??"",zip:building.zip??""}:{})}),{
+  void fetch("/api/contractors?"+new URLSearchParams({view:"availability-month",month,...(division?{division}:{}),...(previewCompanyId?{previewCompanyId}:{}),...(building?.address&&(building.city||building.zip)?{street:building.address,city:building.city??"",state:building.state??"",zip:building.zip??""}:{})}),{
    cache:"no-store",signal:controller.signal,
   }).then(async response=>{
    const payload=await response.json();
@@ -49,7 +49,7 @@ export function ContractorAvailabilityCalendar({onChoose,chosenDate,previewCompa
    if(!controller.signal.aborted){setData(null);setError(cause instanceof Error?cause.message:"Availability unavailable.");}
   }).finally(()=>{if(!controller.signal.aborted)setLoading(false)});
   return()=>controller.abort();
- },[month,refresh,previewCompanyId,building?.address,building?.city,building?.state,building?.zip]);
+ },[month,refresh,previewCompanyId,division,building?.address,building?.city,building?.state,building?.zip]);
  const days=data?.month===month?data.days:[];
  const chosen=days.find(day=>day.date===selected);
  const dates=Array.from({length:firstWeekday},(_,index)=>`empty-${index}`);
