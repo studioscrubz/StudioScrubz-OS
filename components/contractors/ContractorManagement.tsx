@@ -11,7 +11,7 @@ import {bookingClientKind,bravaPayout} from "@/lib/contractors/bravaPayout";
 import {bravaScopeHeading} from "@/lib/contractors/bravaScope";
 import {LjWorkOrderFields} from "@/components/jobs/LjWorkOrderFields";
 import type {LjWorkOrder} from "@/lib/jobs/ljWorkOrder";
-import {bravaDispatchTemplate,parseRoseBooking} from "@/lib/contractors/roseBooking";
+import {bravaDispatchTemplate,cleanFreaksDispatchTemplate,parseRoseBooking} from "@/lib/contractors/roseBooking";
 import { LJ_STOREFRONT_SERVICE, LJ_STOREFRONT_SCOPE, ljStorefrontScope } from "@/lib/contractors/ljStorefront";
 import {contractorServiceScope,starbucksScope,isStarbucksLocation,type ContractorScopeCatalog} from "@/lib/contractors/scopeCatalog";
 import { notifyAttentionRefresh } from "@/lib/attentionEvents";
@@ -201,6 +201,7 @@ export function ContractorManagement({view}: {view:ContractorView}){
   });
   setError("");
  }
+ const isCleanFreaks=submissionClient?.id==="26bbccfe-91e3-405f-85b8-1ad1f513ae4f";
  const isBrava=submissionClient&&bookingClientKind(submissionClient.name)==="brava";
   const roseCatalog=submissionClient?.scope_catalog;
   const manualServices=Array.from(new Set([...(isStarbucksLocation(submissionClient?.name,rosePreview?.propertyName)?["High-Dusting"]:[]),...(uploadLjWorkOrder&&rosePreview?.serviceType?[rosePreview.serviceType]:[]),...locationScopes.map(entry=>entry.name),...(ljStorefrontScope(submissionClient?.name,LJ_STOREFRONT_SERVICE)?[LJ_STOREFRONT_SERVICE]:[]),...(roseCatalog?.services?.length?roseCatalog.services:isBrava?["Standard Cleaning","Brazilian Deep Clean"]:submissionClient?.service_types?.length?submissionClient.service_types:submissionClient?.contractor_division==="Commercial"?["Commercial Cleaning"]:["Standard Cleaning","Deep Cleaning","Move-In / Move-Out Cleaning"])]));
@@ -584,13 +585,14 @@ export function ContractorManagement({view}: {view:ContractorView}){
      </label>}
     </div>}
     {submissionClient&&!manualBrava&&<>
+    {isCleanFreaks&&!roseText.trim()&&<button type="button" className={secondary} onClick={()=>{setRoseText(cleanFreaksDispatchTemplate);setRosePreview(null);}}>Use The Clean Freaks template</button>}
     {isBrava&&!roseText.trim()&&<button type="button" className={secondary} onClick={()=>{setRoseText(bravaDispatchTemplate);setRosePreview(null);}}>Use BRAVA template</button>}
     <label className="block text-sm font-semibold">{submissionClient.name} booking text
      <textarea className={input} rows={isBrava?10:4} value={roseText} onChange={event=>{setRoseText(event.target.value);setRosePreview(null);}}/>
     </label>
     <button type="button" className={secondary} disabled={busy||!roseText.trim()} onClick={()=>{
      try{
-        const parsed=parseRoseBooking(roseText,isBrava?"brava":"rose");
+        const parsed=parseRoseBooking(roseText,isBrava?"brava":isCleanFreaks?"clean-freaks":"rose");
         setRosePreview({...parsed,scope:starbucksScope(submissionClient.name,parsed.propertyName,parsed.serviceType)??(!isBrava&&roseCatalog?contractorServiceScope(roseCatalog,parsed.serviceType)??parsed.scope:parsed.scope)});
         setError("");
       }
