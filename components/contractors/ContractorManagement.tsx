@@ -585,10 +585,9 @@ export function ContractorManagement({view}: {view:ContractorView}){
      </label>}
     </div>}
     {submissionClient&&!manualBrava&&<>
-    {isCleanFreaks&&!roseText.trim()&&<button type="button" className={secondary} onClick={()=>{setRoseText(cleanFreaksDispatchTemplate);setRosePreview(null);}}>Use The Clean Freaks template</button>}
     {isBrava&&!roseText.trim()&&<button type="button" className={secondary} onClick={()=>{setRoseText(bravaDispatchTemplate);setRosePreview(null);}}>Use BRAVA template</button>}
     <label className="block text-sm font-semibold">{submissionClient.name} booking text
-     <textarea className={input} rows={isBrava?10:4} value={roseText} onChange={event=>{setRoseText(event.target.value);setRosePreview(null);}}/>
+     <textarea className={input} placeholder={isCleanFreaks?cleanFreaksDispatchTemplate:undefined} rows={isBrava||isCleanFreaks?10:4} value={roseText} onChange={event=>{setRoseText(event.target.value);setRosePreview(null);}}/>
     </label>
     <button type="button" className={secondary} disabled={busy||!roseText.trim()} onClick={()=>{
      try{
