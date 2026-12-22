@@ -26,6 +26,8 @@ const money=(value:number)=>new Intl.NumberFormat("en-US",{style:"currency",curr
 const date=(value:string|null)=>value?new Date(value.includes("T")?value:value+"T12:00:00").toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"}):"Not scheduled";
 const panel="rounded-xl border bg-white p-5";
 export function ContractorPortalAdminPreview({companyId}:{companyId:string}){
+ const [previewDivision,setPreviewDivision]=useState<"Residential"|"Commercial">("Commercial");
+ const dualDivision=companyId==="26bbccfe-91e3-405f-85b8-1ad1f513ae4f";
  const [data,setData]=useState<Preview|null>(null),[error,setError]=useState(""),[loading,setLoading]=useState(true),[tab,setTab]=useState<Tab>("dashboard");
  useEffect(()=>{
   const controller=new AbortController();
@@ -88,7 +90,7 @@ export function ContractorPortalAdminPreview({companyId}:{companyId:string}){
      <ContractorUpcomingJobsCalendar jobs={data.upcomingJobs??[]}/>
     </section>}
     </>}
-    {tab==="calendar"&&<ContractorAvailabilityCalendar previewCompanyId={companyId}/>}
+    {tab==="calendar"&&<>{dualDivision&&<label className="block font-bold">Booking division<select className="ml-2 rounded-lg border p-2" value={previewDivision} onChange={e=>setPreviewDivision(e.target.value==="Residential"?"Residential":"Commercial")}><option>Residential</option><option>Commercial</option></select></label>}<ContractorAvailabilityCalendar key={dualDivision?previewDivision:companyId} previewCompanyId={companyId} division={dualDivision?previewDivision:undefined}/></>}
     {tab==="jobs"&&<section className={panel}><h2 className="mb-4 text-xl font-extrabold text-[#143d1a]">Upcoming jobs</h2>
      {data.upcomingJobs?.length?data.upcomingJobs.map(job=><div key={job.id} className="border-b py-3 last:border-0">
       <b>{job.property_name??job.service_name??job.job_number}</b><p className="text-sm">{job.job_number}{job.service_name?` · ${job.service_name}`:""}</p>
