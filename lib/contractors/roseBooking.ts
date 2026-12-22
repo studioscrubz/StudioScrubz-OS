@@ -17,7 +17,9 @@ Please ensure the cleaning team arrives 10 minutes early, wearing all-black atti
 
 Thank you for helping us maintain BRAVA's professional service standards!`;
 
-export function parseRoseBooking(message: string, kind: "rose" | "brava" = "rose") {
+export const cleanFreaksDispatchTemplate = `Customer:\n\nDate:\n\nTime:\n\nAddress:\n\nService:\n\nFrequency:\n\nBedrooms:    Bathrooms:\n\nAdd-ons:\n\nInstructions / access:\n\nPayment Amount:`;
+
+export function parseRoseBooking(message: string, kind: "rose" | "brava" | "clean-freaks" = "rose") {
   const allLines = message.trim().split(/\r?\n/);
   const heading = allLines[0] ?? "";
   const hasHeading = (kind === "brava" ? /^(?:BRAVA JOB ASSIGNED|BRAVA NEW BOOKING|BRAVA CREW REMINDER|(?:🚨\s*)?New BRAVA cleaning job)\b/i : /^Rose Company New Booking\b/i).test(heading);
@@ -27,7 +29,7 @@ export function parseRoseBooking(message: string, kind: "rose" | "brava" = "rose
       : "Paste a Rose booking beginning with Customer:.");
   }
   const lines = (hasHeading ? allLines.slice(1) : allLines).join("\n")
-    .replace(/^(\s*Bedrooms?\s*:[^\n]+?)[^\S\r\n]+(Bathrooms?\s*:)/gim, "$1\n$2").split("\n");
+    .replace(/^(\s*Bedrooms?\s*:[^\n]*?)[^\S\r\n]+(Bathrooms?\s*:)/gim, "$1\n$2").split("\n");
   const fields = new Map<string, string>();
   const addOnHeading = /^(?:add[- ]?ons|additional services)$/i;
   const bookingHeading = /^(?:customer|date|time|team|address|service|bedrooms?|bathrooms?|frequency|pets|price|instructions(?:\s*\/\s*access)?|access|notes)$/i;
@@ -59,7 +61,7 @@ export function parseRoseBooking(message: string, kind: "rose" | "brava" = "rose
   const requestedTime = time && Number(time[2]) < 60 && (time[3] ? hour >= 1 && hour <= 12 : hour < 24)
     ? `${String(time[3] ? hour % 12 + (time[3].toLowerCase() === "pm" ? 12 : 0) : hour).padStart(2, "0")}:${time[2]}`
     : "";
-  const price = read("price").replace(/[$,]/g, "").trim();
+  const price = (kind === "clean-freaks" ? read("payment amount") : read("price")).replace(/[$,]/g, "").trim();
   const addOns = read("add-ons") || (kind === "brava" ? read("add ons") || read("addons") || read("additional services") : "");
   const streetParts = address?.[1].split(",").map(part => part.trim()) ?? [];
   return {
@@ -78,7 +80,7 @@ export function parseRoseBooking(message: string, kind: "rose" | "brava" = "rose
     pets: read("pets"),
     addOns,
     access: read("instructions / access") || read("instructions/access"),
-    amount: kind === "rose" && /^\d+(\.\d{1,2})?$/.test(price) ? price : "",
+    amount: kind !== "brava" && /^\d+(\.\d{1,2})?$/.test(price) ? price : "",
     scope: [kind === "brava" ? bravaScopeHeading(read("service")) : read("service"), read("frequency") && `Frequency: ${read("frequency")}`,
       addOns && `Add-ons: ${addOns}`].filter(Boolean).join("\n"),
     estimatedHours: "",
