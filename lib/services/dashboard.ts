@@ -1,7 +1,7 @@
-﻿import { assignmentOverlaps } from "@/lib/jobs/scheduleReview";
+﻿import { assignmentOverlaps, overlapKey } from "@/lib/jobs/scheduleReview";
 import { pacificDate } from "@/lib/google-calendar/retry";
 import { isLjContractor } from "@/lib/email/ljDeliveryPolicy";
-import { isAnaheimRetail, retailCycle } from "@/lib/invoices/ljRetail";
+import { isAnaheimRetail, recordedRetailOrder, retailCycle } from "@/lib/invoices/ljRetail";
 import { hasPermission } from "@/lib/auth/permissions";
 import { getCurrentProfile } from "@/lib/services/auth";
 import { getActiveCrews } from "@/lib/services/crews";
@@ -11,7 +11,7 @@ import { getWalkthroughs, getWalkthroughsForEstimates } from "@/lib/services/wal
 import { getProposals, isProposalDueToExpire } from "@/lib/services/proposals";
 import { getAgreements } from "@/lib/services/agreements";
 import { getInvoices, isPastDueInvoice } from "@/lib/services/invoices";
-import { getAttentionItems as getOperationalAttentionItems } from "@/lib/services/attention";
+import { getAttentionItemStates, getAttentionItems as getOperationalAttentionItems } from "@/lib/services/attention";
 import { compareWalkthroughSchedule, isScheduledWalkthrough, proposalRetiresWalkthrough } from "@/lib/walkthroughWorkflow";
 import type { DashboardData, DashboardAttentionItem } from "@/types/dashboard";
 import type { JobWithRelations } from "@/types/job";
@@ -60,17 +60,22 @@ export async function getDashboardData(): Promise<DashboardData> {
   const activeJobs = jobRows.filter(row => !row.archived_at && !["Cancelled", "Archived"].includes(row.status));
   const jobCount = (status: string) => activeJobs.filter(row => row.status === status).length;
   const preview = operationalScheduleRows(previewRows);
-  const scheduleReview:{id:string;label:string}[]=[];
+  const scheduleReview:{id:string;reviewKey?:string;label:string}[]=[];
   if (profile.role==="Master Admin" || profile.role==="Manager") {
     const from=pacificDate();
-    for (const {first,second} of assignmentOverlaps(activeJobs,from)) {
-      scheduleReview.push({id:second.id,label:`${second.scheduled_date} · Check overlapping assignments for ${first.job_number} and ${second.job_number}`});
+    const pairs = assignmentOverlaps(activeJobs,from);
+    const states = pairs.length ? await getAttentionItemStates().catch(() => []) : [];
+    const reviewed = new Set(states.filter(s => s.user_id === profile.id && s.state === "Dismissed").map(s => s.attention_key));
+    for (const {first,second} of pairs) {
+      const reviewKey = await overlapKey(first,second);
+      if (reviewed.has(reviewKey)) continue;
+      scheduleReview.push({id:second.id,reviewKey,label:`${second.scheduled_date} · Check overlapping assignments for ${first.job_number} and ${second.job_number}`});
     }
     for (const job of activeJobs) {
       if (job.scheduled_date && job.scheduled_date>=from && job.status!=="Completed" &&
           isLjContractor(job.client_name??"",null) &&
           isAnaheimRetail(job.property_name,job.property?.address||job.service_address||"",job.service_name) &&
-          !retailCycle(job.scheduled_date).number) {
+          !retailCycle(job.scheduled_date).number && !recordedRetailOrder(job.scheduled_date,job.internal_notes)) {
         scheduleReview.push({id:job.id,label:`${job.scheduled_date} · Verify the new LJ work order for Lululemon Anaheim · ${job.job_number}`});
       }
     }

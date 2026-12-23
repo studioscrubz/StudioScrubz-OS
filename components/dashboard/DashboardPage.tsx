@@ -81,7 +81,16 @@ export function DashboardPage() {
       {profile?.role==="Master Admin" && <CalendarQueue/>}
       {!!data?.scheduleReview?.length && <details className="my-3 rounded-xl border bg-white p-4 text-sm">
         <summary className="cursor-pointer font-bold text-[#143d1a]">Schedule review · {data.scheduleReview.length}</summary>
-        {data.scheduleReview.map(row=><Link key={row.label} className="block break-words py-2 underline" href={"/jobs/"+row.id}>{row.label}</Link>)}
+        {data.scheduleReview.map(({id,label,reviewKey}) => (
+          <div key={reviewKey ?? id} className="flex flex-wrap items-center gap-2 py-2">
+            <Link className="min-w-0 flex-auto break-words underline" href={"/jobs/"+id}>{label}</Link>
+            {reviewKey && <button type="button" disabled={!!dismissingAttention}
+              className={secondary + " min-h-11 disabled:opacity-50"}
+              onClick={() => void dismissAttention(reviewKey)}>
+              {dismissingAttention === reviewKey ? "Saving…" : "Mark Reviewed"}
+            </button>}
+          </div>
+        ))}
       </details>}
       {profile?.employee_id && ["Crew Lead", "Manager", "Master Admin"].includes(profile.role) && <DailyEquipmentPreparation />}
       {error && (

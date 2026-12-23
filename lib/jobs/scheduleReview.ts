@@ -22,3 +22,14 @@ export function assignmentOverlaps(jobs:JobWithRelations[], today:string) {
   }
   return pairs;
 }
+
+export async function overlapKey(first: JobWithRelations, second: JobWithRelations) {
+  const visits = [first, second].map(job => JSON.stringify([
+    job.id, job.scheduled_date, job.start_time, job.estimated_duration,
+    job.assigned_crew_id, job.assigned_employee_id, job.assigned_crew_lead_id,
+    (job.job_technicians ?? []).map(tech => tech.employee_id).sort(),
+  ])).sort();
+  const bytes = new TextEncoder().encode(JSON.stringify(visits));
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return "schedule-overlap:" + Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2,"0")).join("");
+}

@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {calendarCronRequest,eligibleForRetry,pacificDate} from "../lib/google-calendar/retry.ts";
-import {assignmentOverlaps} from "../lib/jobs/scheduleReview.ts";
-import {retailCycle,retailGroups,retailSelection,retailValidation} from "../lib/invoices/ljRetail.ts";
+import {assignmentOverlaps,overlapKey} from "../lib/jobs/scheduleReview.ts";
+import {recordedRetailOrder,retailCycle,retailGroups,retailSelection,retailValidation} from "../lib/invoices/ljRetail.ts";
 import {requiresZelle} from "../lib/invoices/paymentMethod.ts";
 
 test("calendar retry is specific to the authenticated scheduler",()=>{
@@ -57,4 +57,18 @@ test("Zelle restrictions do not disable optional residential card payments",()=>
   assert.ok(requiresZelle({customer_notes:"Payment method: Zelle, unless previously agreed upon."}));
   assert.ok(requiresZelle({client_name:"BRAVA"}));
   assert.ok(requiresZelle({terms:"Zelle only"}));
+});
+
+test("review is specific to the same pair, schedule and assignments",async()=>{
+  const a={id:"a",start_time:"07:00",job_technicians:[{employee_id:"1"},{employee_id:"2"}]},b={id:"b"};
+  const key=await overlapKey(a,b);
+  assert.equal(key,await overlapKey(b,{...a,job_technicians:[...a.job_technicians].reverse()}));
+  for(const change of [{start_time:"08:00"},{assigned_crew_id:"2"},{estimated_duration:3},{job_technicians:[]}]){
+    assert.notEqual(key,await overlapKey({...a,...change},b));
+  }
+});
+test("future WO must be labeled and cannot reuse a prior cycle",()=>{
+  const check=n=>recordedRetailOrder("2027-01-26",n);
+  assert.ok(check("notes\nLJ work order number: LJ-FEB-23456\r\nmore"));
+  for(const n of [null,"LJ-FEB-23456","LJ work order number: pending","LJ work order number: LJ-JAN-10178-261226-7B4E"]) assert.ok(!check(n));
 });
