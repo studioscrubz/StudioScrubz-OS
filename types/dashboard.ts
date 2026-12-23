@@ -45,7 +45,7 @@ export type DashboardCrewStatus = {
 };
 export type DashboardData = {
   metrics: DashboardMetrics;
-  scheduleReview?: {id:string; label:string}[];
+  scheduleReview?: {id:string; reviewKey?:string; label:string}[];
   attention: DashboardAttentionItem[];
   todaysJobs: JobWithRelations[];
   upcomingWalkthroughs: WalkthroughWithRelations[];

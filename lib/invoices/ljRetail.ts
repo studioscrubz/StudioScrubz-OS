@@ -54,3 +54,12 @@ export function retailValidation(jobs:Visit[],notes:string,confirmed:boolean) {
   if (selection.extra && !confirmed) return "Confirm LJ approval for the additional visits first.";
   return "";
 }
+
+export function recordedRetailOrder(date:string, notes:string|null) {
+  const matches = [...(notes ?? "").matchAll(/^LJ work order number:[ \t]*([^\r\n]*)/gim)];
+  if (matches.length !== 1) return false;
+  const number = matches[0][1].trim().toUpperCase();
+  if (!/^LJ-(?=[A-Z0-9-]*\d)[A-Z0-9]+(?:-[A-Z0-9]+)+$/.test(number)) return false;
+  const cycle = retailCycle(date);
+  return !Object.entries(orders).some(([start,order]) => start !== cycle.start && order.number === number);
+}

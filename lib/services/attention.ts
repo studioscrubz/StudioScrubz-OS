@@ -164,7 +164,7 @@ export async function getAttentionItems(view: AttentionView = "Active"): Promise
   const input: AttentionRuleInput = { equipmentPreparationNotifications, inventoryRequests, applicationAlerts, jobAssignmentEvents:jobAssignmentEvents??[], equipmentResponsibilityTasks, timeOffNotifications, contractorRequestReviews, assignedOperationalJobIds, assignedEvents, porterNotifications, laborThresholdEvents: laborThresholdRows as JobLaborThresholdEvent[], fieldDiscoveries: discoveries.data ?? [], changeRequestDecisions: decisions.data ?? [], assignedWalkthroughs, profile, estimates, jobs, walkthroughs, proposals, agreements, invoices, financiallyResolvedJobIds, communications, timeEntries, states, timezone: settings?.timezone ?? null, jobRouteIds, agreementProposalIds: (agreementRoutes.data ?? []).map((row) => row.proposal_id), contractJobIds };
   const result = buildAttentionItems(input, view);
   const actionableKeys = new Set(result.allKeys);
-  await removeResolvedAttentionStates(profile.id, states.filter((state) => !actionableKeys.has(state.attention_key)));
+  await removeResolvedAttentionStates(profile.id, states.filter((state) => !state.attention_key.startsWith("schedule-overlap:") && !actionableKeys.has(state.attention_key)));
   void setAppNotificationBadge(actionableAttentionCount(view === "Active" || view === "All" ? result.items : buildAttentionItems(input, "Active").items), badgeRequest);
   return result.items;
 }
