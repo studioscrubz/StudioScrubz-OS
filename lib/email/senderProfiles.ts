@@ -1,4 +1,6 @@
 export const EMAIL_SENDER_PROFILES = {
+  operations: { from: "StudioScrubz Operations <operations@studioscrubz.com>", replyTo: "operations@studioscrubz.com" },
+  hr: { from: "StudioScrubz HR <hr@studioscrubz.com>", replyTo: "hr@studioscrubz.com" },
   general: { from: "StudioScrubz <info@studioscrubz.com>", replyTo: "info@studioscrubz.com" },
   estimate: { from: "StudioScrubz Estimates <estimates@studioscrubz.com>", replyTo: "estimates@studioscrubz.com" },
   proposal: { from: "StudioScrubz Estimates <estimates@studioscrubz.com>", replyTo: "estimates@studioscrubz.com" },
@@ -20,4 +22,18 @@ export type EmailSenderIdentity = { from: string; replyTo: string | null };
 
 export function resolveEmailSenderProfile(key: EmailSenderProfileKey): EmailSenderIdentity {
   return EMAIL_SENDER_PROFILES[key];
+}
+
+export const manualDepartments = [
+  ["operations", "Operations"], ["billing", "Billing"], ["scheduling", "Scheduling"],
+  ["hr", "HR"], ["estimate", "Estimates"], ["general", "General"],
+] as const;
+
+export function manualDepartment(role: string, type: string, value: unknown) {
+  if (type !== "General" || !["Manager", "Master Admin"].includes(role)) return undefined;
+  return manualDepartments.find(([key]) => key === value)?.[0];
+}
+
+export function manualLjOperations(department: string | undefined, email: string) {
+  return department === "operations" && email.trim().toLowerCase() === "services@ljfacilitysvcs.com";
 }

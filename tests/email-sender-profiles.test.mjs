@@ -67,3 +67,18 @@ test("production workflows do not hard-code StudioScrubz From or Reply-To identi
     assert.doesNotMatch(source, /replyTo:\s*["'`][^"'`]+@studioscrubz\.com/iu, name);
   }
 });
+
+test("department sends are management-only and LJ operations is restricted to services", async () => {
+  const {manualDepartment,manualLjOperations,resolveEmailSenderProfile} = await import("../lib/email/senderProfiles.ts");
+  for(const key of ["operations","hr","billing","general","scheduling","estimate"]) {
+    assert.equal(manualDepartment("Manager","General",key),key);
+    assert.equal(manualDepartment("Master Admin","General",key),key);
+    assert.equal(manualDepartment("Sales","General",key),undefined);
+    assert.equal(manualDepartment("Manager","Invoice",key),undefined);
+    assert.equal(manualLjOperations(key,"accounting@ljfacilitysvcs.com"),false);
+    assert.equal(manualLjOperations(key,"services@ljfacilitysvcs.com"),key==="operations");
+  }
+  assert.equal(manualDepartment("Manager","General","systemNotification"),undefined);
+  assert.equal(manualLjOperations("operations","services@ljfacilitysvcs.com.example"),false);
+  assert.equal(resolveEmailSenderProfile("operations").replyTo,"operations@studioscrubz.com");
+});
