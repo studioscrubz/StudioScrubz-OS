@@ -54,10 +54,11 @@ function ljConsolidatedMessage(invoice:InvoiceWithRelations){
  const notes=invoice.customer_notes??"";
  const orders=[...new Set(notes.match(/\bLJ-[A-Z0-9]+(?:-[A-Z0-9]+)+\b/gi)??[])];
  const period=notes.match(/^Billing period:[ \t]*(.+)$/im)?.[1]?.trim();
+ const addresses=[...new Set(invoice.job_lines.map(line=>line.property_address_snapshot?.trim()).filter(Boolean))];
  return [
   "Hello LJ Accounting Team,",
   "Please find the attached consolidated invoice for your review.",
-  [orders.length ? "Work order: "+orders.join(", ") : "",period ? "Billing period: "+period : ""].filter(Boolean).join("\n"),
+  [orders.length ? "Work order: "+orders.join(", ") : "",period ? "Billing period: "+period : "",addresses.length ? (addresses.length===1?"Service address: ":"Service addresses: ")+addresses.join("\n") : ""].filter(Boolean).join("\n"),
   "Thank you for your continued partnership.",
   "StudioScrubz Billing Department\nbilling@studioscrubz.com"
  ].filter(Boolean).join("\n\n");
