@@ -9,6 +9,11 @@ import tailwind from '@tailwindcss/postcss';
 
 const realComponents = /\/(CrewManager|JobCrewTechnicianPicker|JobsPage|CompactJobSection|JobsiteGpsVerification|JobTimeSummary|JobCalendarStatus|JobMileageSummary|JobLaborSummary|PhotoUploader|PhotoCaptureQueue|PhotoGallery|PhotoViewerModal)$/;
 const plugin = { name: 'isolated-services', setup(bundler) {
+  // The isolated gallery has no Next router or Node process in the browser.
+  bundler.onResolve({filter:/^next\/(link|navigation)$/},args=>({path:args.path,namespace:'navigation'}));
+  bundler.onLoad({filter:/.*/,namespace:'navigation'},()=>({
+    contents:'export const useRouter=()=>({push:href=>location.assign(href)});export default function Link(props){return <a {...props}/>}',loader:'jsx',resolveDir:resolve('.'),
+  }));
   bundler.onLoad({ filter: /[\\/]components[\\/]jobs[\\/]JobsPage\.tsx$/ }, async args => ({ contents: (await readFile(args.path,'utf8')).replace('function JobDetail({','export function JobDetail({').replace('function JobCard({','export function JobCard({'), loader:'tsx', resolveDir:resolve('components/jobs') }));
   bundler.onResolve({ filter: /^@\/(lib\/services\/|components\/|lib\/geo\/currentPosition)/ }, async args => {
     if (realComponents.test(args.path)) return;

@@ -19,6 +19,7 @@ let trip=null;
 let photos=[];
 let gps={configured:false,siteVerified:false,radiusMeters:null,lastCheck:null,employeeChecks:[],exceptions:[]};
 window.fixture={calls,call(name,...args){calls.push({name,args});switch(name){
+case 'getJobScopeV1':return Promise.resolve({items:[],snapshot:null});
 case 'getCrews':return Promise.resolve([...crews]);
 case 'createCrew':{const created={...args[0],id:'created',members:[],crew_lead:null};crews=[...crews,created];return Promise.resolve(created);}
 case 'updateCrew':{crews=crews.map(c=>c.id===args[0]?{...c,...args[1]}:c);return Promise.resolve(crews.find(c=>c.id===args[0]));}

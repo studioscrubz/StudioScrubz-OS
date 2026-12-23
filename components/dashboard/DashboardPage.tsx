@@ -1,4 +1,5 @@
 "use client";
+import { CalendarQueue } from "./CalendarQueue";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { jobTravelLabel } from "@/lib/jobs/progress";
@@ -77,6 +78,11 @@ export function DashboardPage() {
   return (
     <>
       <Header />
+      {profile?.role==="Master Admin" && <CalendarQueue/>}
+      {!!data?.scheduleReview?.length && <details className="my-3 rounded-xl border bg-white p-4 text-sm">
+        <summary className="cursor-pointer font-bold text-[#143d1a]">Schedule review · {data.scheduleReview.length}</summary>
+        {data.scheduleReview.map(row=><Link key={row.label} className="block break-words py-2 underline" href={"/jobs/"+row.id}>{row.label}</Link>)}
+      </details>}
       {profile?.employee_id && ["Crew Lead", "Manager", "Master Admin"].includes(profile.role) && <DailyEquipmentPreparation />}
       {error && (
         <div className="mt-5 flex items-center justify-between rounded-xl bg-red-50 p-4 text-sm font-bold text-red-700">

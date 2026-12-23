@@ -1,3 +1,4 @@
+import { retailCycle } from "@/lib/invoices/ljRetail";
 import { isLjContractor } from "@/lib/email/ljDeliveryPolicy";
 
 export const LJ_STOREFRONT_SERVICE = "Monthly Exterior Windows / Storefront";
@@ -24,8 +25,8 @@ export function lululemonWorkOrder(site: { address: string; city: string | null;
     if (date >= "2026-12-01" && date <= "2026-12-21") return "LJ-EXT-10178-202612-01";
     if (date >= "2027-01-01" && date <= "2027-01-31") return "LJ-EXT-10178-202701-01";
   }
-  if (/^(retail cleaning|recurring retail janitorial)$/.test(name) && date >= "2026-12-24" && date <= "2027-01-23") {
-    return "LJ-JAN-10178-261226-7B4E";
+  if (/^(retail cleaning|recurring retail janitorial)$/.test(name) && /^\d{4}-\d{2}-\d{2}$/.test(date)) {
+    return retailCycle(date).number || null;
   }
   return null;
 }

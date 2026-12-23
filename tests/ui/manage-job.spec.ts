@@ -1,6 +1,10 @@
 import { test, expect } from '@playwright/test';
 declare global { interface Window { fixture: { calls: Array<{name:string;args:unknown[]}> } } }
 
+test.beforeEach(async({page})=>{
+ page.on("pageerror",error=>console.error("Gallery error",error.message));
+});
+
 test('job roster picker loads job selections and enforces capacity without permanent membership controls',async({page})=>{
  await page.goto('/');
  await page.locator('summary').filter({hasText:'Assigned Crew'}).click();

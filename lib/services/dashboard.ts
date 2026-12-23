@@ -1,4 +1,8 @@
-﻿import { hasPermission } from "@/lib/auth/permissions";
+﻿import { assignmentOverlaps } from "@/lib/jobs/scheduleReview";
+import { pacificDate } from "@/lib/google-calendar/retry";
+import { isLjContractor } from "@/lib/email/ljDeliveryPolicy";
+import { isAnaheimRetail, retailCycle } from "@/lib/invoices/ljRetail";
+import { hasPermission } from "@/lib/auth/permissions";
 import { getCurrentProfile } from "@/lib/services/auth";
 import { getActiveCrews } from "@/lib/services/crews";
 import { getJobs, getJobProposalIds, getJobsForDateRange } from "@/lib/services/jobs";
@@ -56,7 +60,23 @@ export async function getDashboardData(): Promise<DashboardData> {
   const activeJobs = jobRows.filter(row => !row.archived_at && !["Cancelled", "Archived"].includes(row.status));
   const jobCount = (status: string) => activeJobs.filter(row => row.status === status).length;
   const preview = operationalScheduleRows(previewRows);
+  const scheduleReview:{id:string;label:string}[]=[];
+  if (profile.role==="Master Admin" || profile.role==="Manager") {
+    const from=pacificDate();
+    for (const {first,second} of assignmentOverlaps(activeJobs,from)) {
+      scheduleReview.push({id:second.id,label:`${second.scheduled_date} · Check overlapping assignments for ${first.job_number} and ${second.job_number}`});
+    }
+    for (const job of activeJobs) {
+      if (job.scheduled_date && job.scheduled_date>=from && job.status!=="Completed" &&
+          isLjContractor(job.client_name??"",null) &&
+          isAnaheimRetail(job.property_name,job.property?.address||job.service_address||"",job.service_name) &&
+          !retailCycle(job.scheduled_date).number) {
+        scheduleReview.push({id:job.id,label:`${job.scheduled_date} · Verify the new LJ work order for Lululemon Anaheim · ${job.job_number}`});
+      }
+    }
+  }
   return {
+    scheduleReview,
     metrics: {
       openEstimates: openEstimates.length,
       upcomingWalkthroughs: upcoming.length,

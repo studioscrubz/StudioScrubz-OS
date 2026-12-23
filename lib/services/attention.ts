@@ -511,7 +511,11 @@ export function buildAttentionItems(input: AttentionRuleInput, view: AttentionVi
     if (invoice.due_date && invoice.due_date < today) items.push(item(`invoice:${invoice.id}:overdue`, "Overdue Invoice", "Urgent", "Invoices", "Invoice overdue", `${invoice.invoice_number} | ${money(invoice.balance_due)} outstanding | ${invoice.client_name || "Deleted Client"}${lastFollowup(communications, "invoice_id", invoice.id)}`, "Invoice", invoice.id, invoice.client_id, invoice.invoice_number, invoice.due_date, null, invoice.created_at, `/invoices?invoiceId=${invoice.id}`, "Open Invoice", reminderContext));
     else if (invoice.due_date && invoice.due_date <= inSeven) items.push(item(`invoice:${invoice.id}:due`, "Invoice Due Soon", "Info", "Invoices", "Invoice due soon", `${invoice.invoice_number} | ${money(invoice.balance_due)} outstanding | ${invoice.client_name || "Deleted Client"}${lastFollowup(communications, "invoice_id", invoice.id)}`, "Invoice", invoice.id, invoice.client_id, invoice.invoice_number, invoice.due_date, null, invoice.created_at, `/invoices?invoiceId=${invoice.id}`, "Open Invoice", reminderContext));
   }
-  for (const invoice of invoices.filter((row) => !row.archived_at && row.status === "Paid" && Boolean(row.paid_at) && Date.parse(row.paid_at!) >= clock.now.getTime() - 5 * 24 * 60 * 60 * 1000)) {
+  const reviewClients = new Set<string>();
+  for (const invoice of invoices.filter((row) => !row.archived_at && row.status === "Paid" && Boolean(row.paid_at) && Date.parse(row.paid_at!) >= clock.now.getTime() - 5 * 24 * 60 * 60 * 1000).sort((a,b)=>Date.parse(b.paid_at!)-Date.parse(a.paid_at!))) {
+    if (!invoice.client_id || !invoice.client || !["Commercial","Residential"].includes(invoice.client.client_type)
+        || invoice.client.archived_at || reviewClients.has(invoice.client_id)) continue;
+    reviewClients.add(invoice.client_id);
     const clientName = displayName(invoice.client, invoice.client_name);
     const firstName = invoice.client?.first_name?.trim() || "there";
     const phone = invoice.client?.phone?.trim() || invoice.customer_phone?.trim() || null;
