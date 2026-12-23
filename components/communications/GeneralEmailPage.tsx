@@ -4,15 +4,18 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { manualDepartments, manualDepartment, EMAIL_SENDER_PROFILES } from "@/lib/email/senderProfiles";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { hasPermission } from "@/lib/auth/permissions";
-import { getClients } from "@/lib/services/clients";
+import { clientRecipient } from "@/lib/email/ljDeliveryPolicy";
 import { sendCommunicationsEmail } from "@/lib/services/communicationsEmail";
 import { EmailAttachmentPicker, encodeEmailFiles } from "@/components/communications/EmailAttachmentPicker";
 import type { Client } from "@/types/client";
 
+type Recipient = Pick<Client,"id"|"first_name"|"last_name"|"company_name"|"email">;
+
 export function GeneralEmailPage() {
   const { profile } = useAuth();
   const permitted = hasPermission(profile, "communications.create");
-  const [clients, setClients] = useState<Client[]>([]);
+  const [clients, setClients] = useState<Recipient[]>([]);
+  const [retry, setRetry] = useState(0);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [recipientMode, setRecipientMode] = useState<"client" | "new">("client");
@@ -30,16 +33,37 @@ export function GeneralEmailPage() {
   useEffect(() => {
     if (!permitted) return;
     let active = true;
-    void getClients().then((data) => {
-      if (active) setClients(data.filter((client) => !client.archived_at && Boolean(client.email?.trim())));
-    }).catch(() => { if (active) setLoadError("Client list could not be loaded. You can still send to a new email address."); })
-      .finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
-  }, [permitted]);
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 15000);
+    setLoading(true);
+    setLoadError("");
+    setClients([]);
+    setClientId("");
+    void fetch("/api/communications/recipients", {signal:controller.signal,cache:"no-store"})
+      .then(async response => {
+        if (!active) return;
+        if (response.status === 401 || response.status === 403) {
+          setLoadError(response.status === 401 ? "Sign in again to load clients." : "Your account cannot access email recipients.");
+          return;
+        }
+        if (!response.ok) throw new Error("Recipient lookup failed");
+        const rows: Recipient[] = await response.json();
+        if (!active) return;
+        if (!Array.isArray(rows)) throw new Error("Invalid recipient list");
+        setClients(rows);
+        if (!rows.length) setLoadError("No clients with saved email addresses are available.");
+      }).catch(() => {
+        if (active) setLoadError("Couldn’t load clients. Retry or choose New email address.");
+      }).finally(() => {
+        clearTimeout(timer);
+        if (active) setLoading(false);
+      });
+    return () => { active = false; clearTimeout(timer); controller.abort(); };
+  }, [permitted, profile?.id, retry]);
 
   const sortedClients = useMemo(() => [...clients].sort((a, b) => clientName(a).localeCompare(clientName(b))), [clients]);
   const selectedClient = clients.find((client) => client.id === clientId);
-  const recipientEmail = recipientMode === "client" ? selectedClient?.email?.trim() ?? "" : newEmail.trim();
+  const recipientEmail = recipientMode === "client" ? clientRecipient(department, selectedClient) : newEmail.trim();
 
   async function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -80,12 +104,13 @@ export function GeneralEmailPage() {
       {recipientMode === "client" ? <label className="block space-y-2 text-sm font-semibold text-neutral-700">Select client
         <select required value={clientId} onChange={(event) => { setClientId(event.target.value); setError(""); setSuccess(""); }} disabled={sending || loading} className="w-full rounded-lg border border-neutral-300 bg-white p-3 text-sm">
           <option value="">{loading ? "Loading clients…" : "Choose a client"}</option>
-          {sortedClients.map((client) => <option key={client.id} value={client.id}>{clientName(client)} — {client.email}</option>)}
+          {sortedClients.map((client) => <option key={client.id} value={client.id}>{clientName(client)} — {clientRecipient(department,client)}</option>)}
         </select>
       </label> : <label className="block space-y-2 text-sm font-semibold text-neutral-700">Recipient email
         <input type="email" required value={newEmail} onChange={(event) => { setNewEmail(event.target.value); setError(""); setSuccess(""); }} disabled={sending} placeholder="recipient@example.com" className="w-full rounded-lg border border-neutral-300 p-3 text-sm" />
       </label>}
-      {loadError && recipientMode === "client" && <p role="alert" className="text-sm text-amber-700">{loadError}</p>}
+      {loadError && recipientMode === "client" && <p role="alert" className="text-sm text-amber-700">{loadError} <button type="button" className="min-h-11 font-bold underline" disabled={sending} onClick={() => setRetry(value=>value+1)}>Retry loading clients</button></p>}
+      {recipientMode === "client" && recipientEmail && <p aria-live="polite" className="break-all text-sm font-semibold">To: {recipientEmail}</p>}
       <label className="block space-y-2 text-sm font-semibold text-neutral-700">Subject<input required maxLength={300} value={subject} onChange={(event) => setSubject(event.target.value)} disabled={sending} className="w-full rounded-lg border border-neutral-300 p-3 text-sm" /></label>
       <label className="block space-y-2 text-sm font-semibold text-neutral-700">Message<textarea required rows={9} value={message} onChange={(event) => setMessage(event.target.value)} disabled={sending} className="w-full resize-y rounded-lg border border-neutral-300 p-3 text-sm" /></label>
       <EmailAttachmentPicker files={attachments} onChange={setAttachments} disabled={sending} />
@@ -96,6 +121,6 @@ export function GeneralEmailPage() {
   </main>;
 }
 
-function clientName(client: Client) {
+function clientName(client: Recipient) {
   return [client.first_name, client.last_name].filter(Boolean).join(" ").trim() || client.company_name?.trim() || client.email || "Unnamed client";
 }
