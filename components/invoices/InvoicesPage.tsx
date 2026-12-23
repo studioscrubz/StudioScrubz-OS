@@ -49,6 +49,19 @@ function Detail({invoice:initialInvoice,close}:{invoice:InvoiceWithRelations;clo
   const unappliedCredits=payments.reduce((sum,p)=>sum+(p.unapplied_amount??0),0);
   return <Modal title={invoice.invoice_number} close={close}><FinancialStatus invoice={invoice}/>{hasPermission(profile,"invoices.recordPayment") && !invoice.archived_at && invoice.balance_due > 0 && ["Open","Sent","Past Due","Partially Paid"].includes(invoice.status) && !requiresZelle(invoice) && <TapToPayButton key={invoice.id} invoiceId={invoice.id}/>} <div className="grid gap-5 sm:grid-cols-2"><Details title="Bill To" rows={[["Client",invoice.client_name||"—"],["Phone",invoice.customer_phone||"—"],["Email",invoice.customer_email||"—"],["Property",invoice.property_name||"—"]]}/><Details title="Invoice" rows={[["Source",invoiceSource(invoice)],["Service",invoice.service_name||"—"],["Issue Date",invoice.issue_date],["Due Date",invoice.due_date||"—"],["Status",financialStatus(invoice).label]]}/></div>{invoice.is_consolidated&&<JobLines invoice={invoice}/>}{invoiceDisplayItems(invoice).length>0&&<h3 className="mt-6 text-lg font-extrabold text-[#143d1a]">Services & Line Items</h3>}{invoiceDisplayItems(invoice).map(x=><div key={x.id} className="mt-2 grid grid-cols-2 gap-2 border-b border-[var(--border)] py-3 text-sm sm:grid-cols-[1fr_70px_100px_110px]"><span>{x.description}</span><span>{x.quantity}</span><span>{money(x.rate)}</span><b>{money(x.amount)}</b></div>)}<div className="ml-auto mt-5 max-w-sm"><Details title="Totals" rows={[["Subtotal",money(invoice.subtotal)],["Discount",money(invoice.discount)],...(invoice.tax>0?[["Tax",money(invoice.tax)]]:[]),["Total",money(invoice.total)],["Amount Applied",money(invoice.amount_paid)],["Balance Due",money(invoice.balance_due)]]}/>{unappliedCredits>0&&<Details title="Customer Credits" rows={[["Unapplied Credit",money(unappliedCredits)]]}/>}</div><Details title="Notes & Terms" rows={[["Notes",invoice.notes||"—"],["Terms",invoice.terms||"—"]]}/>{canViewInvoiceFinishedPhotos(profile)&&<InvoiceFinishedPhotos invoiceId={invoice.id} canToggle={canManageInvoicePhotoVisibility(profile)}/>}<h3 className="mt-6 text-lg font-extrabold text-[#143d1a]">Payment History</h3>{error&&<Alert text={error}/>} {payments.length?payments.map(p=><PaymentHistoryEntry key={p.id} payment={p}/>):<p className="mt-2 text-sm text-neutral-500">No payments recorded.</p>}</Modal>
 }
+function ljConsolidatedMessage(invoice:InvoiceWithRelations){
+ if(!invoice.is_consolidated || !usesLjInvoicePdf(invoice)) return null;
+ const notes=invoice.customer_notes??"";
+ const orders=[...new Set(notes.match(/\bLJ-[A-Z0-9]+(?:-[A-Z0-9]+)+\b/gi)??[])];
+ const period=notes.match(/^Billing period:[ \t]*(.+)$/im)?.[1]?.trim();
+ return [
+  "Hello LJ Accounting Team,",
+  "Please find the attached consolidated invoice for your review.",
+  [orders.length ? "Work order: "+orders.join(", ") : "",period ? "Billing period: "+period : ""].filter(Boolean).join("\n"),
+  "Thank you for your continued partnership.",
+  "StudioScrubz Billing Department\nbilling@studioscrubz.com"
+ ].filter(Boolean).join("\n\n");
+}
 function EmailPdfModal({invoice,close,sent}:{invoice:InvoiceWithRelations;close:()=>void;sent:()=>Promise<void>}){
  const job=invoice.job;
  const jobDetails=invoice.job_lines.length
@@ -56,7 +69,7 @@ function EmailPdfModal({invoice,close,sent}:{invoice:InvoiceWithRelations;close:
   :[job?.job_number,job?.scheduled_date,invoice.property_name,job?.service_address??"",invoice.service_name].filter(Boolean).join(" | ");
  const [recipient,setRecipient]=useState(invoice.customer_email??"");
  const [subject,setSubject]=useState(`StudioScrubz Invoice ${invoice.invoice_number} | ${invoice.property_name||invoice.service_name||"Cleaning Service"}`);
- const [body,setBody]=useState(`Hello,\n\nAttached is the StudioScrubz PDF invoice for the completed cleaning service.\n\nInvoice: ${invoice.invoice_number}\n${jobDetails?"Job / Location / Service: "+jobDetails+"\n":""}Invoice total: ${invoice.total.toFixed(2)}\nBalance due: ${invoice.balance_due.toFixed(2)}\n\nPlease let us know if any additional documentation is needed.\n\nThank you,\nStudioScrubz\nNo mess. No stress.`);
+ const [body,setBody]=useState(ljConsolidatedMessage(invoice) ?? `Hello,\n\nAttached is the StudioScrubz PDF invoice for the completed cleaning service.\n\nInvoice: ${invoice.invoice_number}\n${jobDetails?"Job / Location / Service: "+jobDetails+"\n":""}Invoice total: ${invoice.total.toFixed(2)}\nBalance due: ${invoice.balance_due.toFixed(2)}\n\nPlease let us know if any additional documentation is needed.\n\nThank you,\nStudioScrubz\nNo mess. No stress.`);
  const [busy,setBusy]=useState(false);
  const [error,setError]=useState("");
  const requestRef=useRef<{contentKey:string;id:string}|null>(null);
