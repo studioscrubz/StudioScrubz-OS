@@ -65,9 +65,11 @@ test("identity realtime uses the latest matching session and cleans up on sign-o
 
 test("realtime subscribes only to tables requested by mounted consumers", () => {
   assert.match(realtime, /const activeTables = useMemo/);
-  assert.match(realtime, /for \(const table of activeTables\)/);
+  assert.match(realtime, /const activeSignature = activeTables\.join\(":"\)/);
+  assert.match(realtime, /const subscribedTables = activeSignature\.split\(":"\)/);
+  assert.match(realtime, /for \(const table of subscribedTables\)/);
   assert.doesNotMatch(realtime, /for \(const table of OPERATIONAL_TABLES\)/);
-  assert.match(realtime, /return \(\) => \{ void client\.removeChannel\(channel\); \}/);
+  assert.match(realtime, /return \(\) => \{ active = false; jobsChannelReady\.current = false; void client\.removeChannel\(channel\); \}/);
 });
 
 test("attention keeps realtime immediacy with a five-minute fallback", () => {

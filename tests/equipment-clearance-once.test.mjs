@@ -35,5 +35,5 @@ test("one successful submission refreshes availability and job actions from serv
   assert.match(dashboard, /addEventListener\("studioscrubz:equipment-clearance-updated"/);
   assert.match(dashboard, /addEventListener\("visibilitychange"/);
   assert.match(dashboard, /getPendingEquipmentSignouts\(\)/);
-  assert.match(action, /onSubmitted=\{\(\) => void refresh\(\)/);
+  assert.match(action, /onSubmitted=\{\(\) => \{\s*setPendingSignout\(false\);\s*void refresh\(\)\.catch/);
 });

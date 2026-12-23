@@ -32,8 +32,8 @@ export function DailyEquipmentPreparation() {
 
   useOperationalRealtime(["jobs", "time_entries"], refreshPreparation);
   useEffect(() => {
-    void refreshPreparation();
-    return () => { refreshVersion.current += 1; };
+    const initialLoad = window.setTimeout(() => void refreshPreparation(), 0);
+    return () => { window.clearTimeout(initialLoad); refreshVersion.current += 1; };
   }, []);
 
   async function clockIn() {

@@ -1,6 +1,6 @@
 // Browser-only fixtures for the isolated component gallery.
 import { createRoot } from 'react-dom/client';
-import { JobModal, JobCard } from '../../components/jobs/JobsPage';
+import { JobDetail, JobCard } from '../../components/jobs/JobsPage';
 import { CrewManager } from '../../components/employees/CrewManager';
 
 const employee = (id,first_name,last_name) => ({id,first_name,last_name,preferred_name:null,employment_status:'Active',department:'Scrub Technicians'});
@@ -63,4 +63,4 @@ createRoot(document.getElementById('root')).render(new URLSearchParams(location.
  ? <CrewManager employees={[lead,member]} close={()=>{}} changed={async()=>{}}/>
  : new URLSearchParams(location.search).has('card')
  ? <JobCard job={job} open={()=>calls.push({name:'openManageJob',args:[]})} timeEntries={[]} employeeId="lead" role="Master Admin" activeCrew={crew} activeTechs={[]} canComplete canDelete={false} busy={false} requestDelete={()=>{}} act={mutate}/>
- : <JobModal job={job} busy={false} close={()=>{}} mutate={mutate} canEdit={!readonly} canSchedule={!readonly} canArchive={false} canComplete={!readonly} canClock={!readonly} employeeId="lead" role="Master Admin" activeCrew={crew} activeTechs={[{employee_id:'lead',display_name:'Crystal Garcia'}]} canDeletePhotos />);
+ : <JobDetail job={job} busy={false} close={()=>{}} mutate={mutate} canEdit={!readonly} canSchedule={!readonly} canArchive={false} canComplete={!readonly} canClock={!readonly} employeeId="lead" role="Master Admin" activeCrew={crew} activeTechs={[{employee_id:'lead',display_name:'Crystal Garcia'}]} canDeletePhotos />);

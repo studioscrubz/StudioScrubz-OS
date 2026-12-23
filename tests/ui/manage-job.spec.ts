@@ -73,7 +73,7 @@ test('service and property stay visible while other sections toggle without over
  await page.locator('summary').filter({hasText:'Google Calendar'}).click();await page.getByRole('button',{name:'Sync Now / Retry'}).click();
  await expect(page.locator('summary').filter({hasText:'Google Calendar'})).toContainText('Synced');
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
- expect(await page.getByRole('dialog').evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+ expect(await page.getByRole('article',{name:'Job details'}).evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
  expect(errors).toEqual([]);
 });
 

@@ -9,7 +9,7 @@ import tailwind from '@tailwindcss/postcss';
 
 const realComponents = /\/(CrewManager|JobCrewTechnicianPicker|JobsPage|CompactJobSection|JobsiteGpsVerification|JobTimeSummary|JobCalendarStatus|JobMileageSummary|JobLaborSummary|PhotoUploader|PhotoCaptureQueue|PhotoGallery|PhotoViewerModal)$/;
 const plugin = { name: 'isolated-services', setup(bundler) {
-  bundler.onLoad({ filter: /[\\/]components[\\/]jobs[\\/]JobsPage\.tsx$/ }, async args => ({ contents: (await readFile(args.path,'utf8')).replace('function JobModal({','export function JobModal({').replace('function JobCard({','export function JobCard({'), loader:'tsx', resolveDir:resolve('components/jobs') }));
+  bundler.onLoad({ filter: /[\\/]components[\\/]jobs[\\/]JobsPage\.tsx$/ }, async args => ({ contents: (await readFile(args.path,'utf8')).replace('function JobDetail({','export function JobDetail({').replace('function JobCard({','export function JobCard({'), loader:'tsx', resolveDir:resolve('components/jobs') }));
   bundler.onResolve({ filter: /^@\/(lib\/services\/|components\/|lib\/geo\/currentPosition)/ }, async args => {
     if (realComponents.test(args.path)) return;
     const source=ts.createSourceFile(args.importer,await readFile(args.importer,'utf8'),ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
