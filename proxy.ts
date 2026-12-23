@@ -1,3 +1,4 @@
+import { calendarCronRequest } from "@/lib/google-calendar/retry";
 import { NextResponse, type NextRequest } from "next/server";
 import { isPartnerHost, PARTNER_HOST } from "@/lib/contractors/host";
 import { updateSession } from "@/lib/supabase/proxy";
@@ -25,6 +26,10 @@ export async function proxy(request: NextRequest) {
       return NextResponse.next();
     }
     return new NextResponse("Not Found", { status: 404 });
+  }
+  // Calendar's scheduled request has no employee session. The handler also checks the secret.
+  if (calendarCronRequest(pathname, request.method, request.headers.get("authorization"), process.env.CRON_SECRET)) {
+    return NextResponse.next();
   }
   if (hostname === "app.studioscrubz.com" && ["/contractor", "/contractor/login", "/contractor/activate", "/contractor/reset-password", "/contractor/apply"].includes(pathname)) {
     const destination = new URL(request.nextUrl.pathname.slice("/contractor".length) || "/", `https://${PARTNER_HOST}`);

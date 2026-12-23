@@ -29,8 +29,9 @@ test("Company classification includes existing residential and commercial partne
 });
 test("Booking requests, imported bookings, and calendar enforce company division",()=>{
  const api=read("app/api/contractors/route.ts");
- assert.ok(api.includes('getContractorMonthlyAvailability(params.get("month")??"",building,category.contractor_division as ContractorDivision)'));
+ assert.ok(api.includes('getContractorMonthlyAvailability(params.get("month")??"",building,(requestedDivision??category.contractor_division) as ContractorDivision)'));
  assert.match(api,/contractorStartAllowed\(division,startTime,estimatedMinutes\)/);
+ assert.ok(api.includes('requestedDivision!==category.contractor_division)))throw new ContractorAccessError("Booking division unavailable.",403)'));
  assert.match(api,/if\(type!==division\)/);
  const calendar=read("lib/contractors/availability.ts");
  assert.match(calendar,/contractorStartAllowed\(division,/);

@@ -1,6 +1,6 @@
 // Browser-only fixtures for the isolated component gallery.
 import { createRoot } from 'react-dom/client';
-import { JobModal, JobCard } from '../../components/jobs/JobsPage';
+import { JobDetail, JobCard } from '../../components/jobs/JobsPage';
 import { CrewManager } from '../../components/employees/CrewManager';
 
 const employee = (id,first_name,last_name) => ({id,first_name,last_name,preferred_name:null,employment_status:'Active',department:'Scrub Technicians'});
@@ -19,6 +19,7 @@ let trip=null;
 let photos=[];
 let gps={configured:false,siteVerified:false,radiusMeters:null,lastCheck:null,employeeChecks:[],exceptions:[]};
 window.fixture={calls,call(name,...args){calls.push({name,args});switch(name){
+case 'getJobScopeV1':return Promise.resolve({items:[],snapshot:null});
 case 'getCrews':return Promise.resolve([...crews]);
 case 'createCrew':{const created={...args[0],id:'created',members:[],crew_lead:null};crews=[...crews,created];return Promise.resolve(created);}
 case 'updateCrew':{crews=crews.map(c=>c.id===args[0]?{...c,...args[1]}:c);return Promise.resolve(crews.find(c=>c.id===args[0]));}
@@ -63,4 +64,4 @@ createRoot(document.getElementById('root')).render(new URLSearchParams(location.
  ? <CrewManager employees={[lead,member]} close={()=>{}} changed={async()=>{}}/>
  : new URLSearchParams(location.search).has('card')
  ? <JobCard job={job} open={()=>calls.push({name:'openManageJob',args:[]})} timeEntries={[]} employeeId="lead" role="Master Admin" activeCrew={crew} activeTechs={[]} canComplete canDelete={false} busy={false} requestDelete={()=>{}} act={mutate}/>
- : <JobModal job={job} busy={false} close={()=>{}} mutate={mutate} canEdit={!readonly} canSchedule={!readonly} canArchive={false} canComplete={!readonly} canClock={!readonly} employeeId="lead" role="Master Admin" activeCrew={crew} activeTechs={[{employee_id:'lead',display_name:'Crystal Garcia'}]} canDeletePhotos />);
+ : <JobDetail job={job} busy={false} close={()=>{}} mutate={mutate} canEdit={!readonly} canSchedule={!readonly} canArchive={false} canComplete={!readonly} canClock={!readonly} employeeId="lead" role="Master Admin" activeCrew={crew} activeTechs={[{employee_id:'lead',display_name:'Crystal Garcia'}]} canDeletePhotos />);

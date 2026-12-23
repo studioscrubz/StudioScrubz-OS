@@ -1,3 +1,4 @@
+import { requiresZelle } from "@/lib/invoices/paymentMethod";
 import { randomUUID } from "node:crypto";
 import { outstandingInvoiceDepositCents } from "@/lib/invoiceDeposit";
 import { TAP_TO_PAY_CALLBACK, TAP_TO_PAY_ORIGIN, TAP_TO_PAY_STATUSES, tapToPayKey, tapToPayNote, tapToPaySession } from "@/lib/invoices/tapToPay";
@@ -18,8 +19,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     if (!invoice || invoice.archived_at || !TAP_TO_PAY_STATUSES.includes(invoice.status)) {
       return Response.json({ error: "This invoice is not eligible for Tap to Pay." }, { status: 409 });
     }
-    if (/\bbrava\b/i.test(invoice.client_name ?? "") ||
-        /\b(?:zelle(?:\s+only|, unless previously agreed upon)|only\s+(?:via\s+|by\s+)?zelle)\b/i.test(`${invoice.terms ?? ""} ${invoice.customer_notes ?? ""}`)) {
+    if (requiresZelle(invoice)) {
       return Response.json({ error: "This invoice requires Zelle." }, { status: 409 });
     }
     const admin = createSupabaseAdminClient();

@@ -1,6 +1,10 @@
 import { test, expect } from '@playwright/test';
 declare global { interface Window { fixture: { calls: Array<{name:string;args:unknown[]}> } } }
 
+test.beforeEach(async({page})=>{
+ page.on("pageerror",error=>console.error("Gallery error",error.message));
+});
+
 test('job roster picker loads job selections and enforces capacity without permanent membership controls',async({page})=>{
  await page.goto('/');
  await page.locator('summary').filter({hasText:'Assigned Crew'}).click();
@@ -73,7 +77,7 @@ test('service and property stay visible while other sections toggle without over
  await page.locator('summary').filter({hasText:'Google Calendar'}).click();await page.getByRole('button',{name:'Sync Now / Retry'}).click();
  await expect(page.locator('summary').filter({hasText:'Google Calendar'})).toContainText('Synced');
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
- expect(await page.getByRole('dialog').evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+ expect(await page.getByRole('article',{name:'Job details'}).evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
  expect(errors).toEqual([]);
 });
 
