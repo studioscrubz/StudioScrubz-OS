@@ -1,4 +1,5 @@
-import { resolveEmailSenderProfile } from "@/lib/email/senderProfiles";
+import { isLjRecipient } from "@/lib/email/ljDeliveryPolicy";
+import { manualDepartment, manualLjOperations, resolveEmailSenderProfile } from "@/lib/email/senderProfiles";
 import {contractorInvoiceAttachment} from "@/lib/email/contractorInvoiceAttachment";
 import "server-only";
 import { randomUUID } from "node:crypto";
@@ -65,11 +66,17 @@ export async function POST(request: Request) {
       return Response.json({ error: "You do not have permission to send invoices." }, { status: 403 });
     }
 
-    const sender = communicationType === "Service Reminder"
+    const department = manualDepartment(profile.role, communicationType, body.department);
+    if (body.department !== undefined && !department) throw new InputError("This department is unavailable.", 403);
+    const operationsDelivery = manualLjOperations(department, recipientEmail);
+    if (communicationType === "General" && isLjRecipient(recipientEmail) && !operationsDelivery) {
+      throw new InputError("For LJ service questions, select Operations and enter services@ljfacilitysvcs.com. Use invoice delivery for accounting.");
+    }
+    const sender = department ? resolveEmailSenderProfile(department) : communicationType === "Service Reminder"
       ? resolveEmailSenderProfile("scheduling")
       : await resolvePersonalEmailSender(profile, admin);
     const eventKey = `communications-email:${profile.id}:${requestId}`;
-    const expected = { recipientEmail, subject, messageBody, communicationType, ...links, manifest };
+    const expected = { department, recipientEmail, subject, messageBody, communicationType, ...links, manifest };
     const { data: found, error: findError } = await admin.from("client_communications").select("*").eq("event_key", eventKey).maybeSingle();
     if (findError) throw findError;
     let communication = found as ClientCommunication | null;
@@ -83,7 +90,7 @@ export async function POST(request: Request) {
         communication_type: communicationType, channel: "Email" as const, direction: "Outbound" as const, status: "Prepared" as const,
         provider: "resend", recipient_email: recipientEmail, subject, message_body: messageBody,
         sent_by_user_id: profile.id, sent_by_name: profile.display_name || profile.email || profile.role,
-        metadata: { ...metadata, attachment_manifest: manifest, delivery: "communications-resend", provider_from: sender.from, provider_reply_to: sender.replyTo }, event_key: eventKey,
+        metadata: { ...metadata, manual_department: department ?? null, attachment_manifest: manifest, delivery: "communications-resend", provider_from: sender.from, provider_reply_to: sender.replyTo }, event_key: eventKey,
       };
       const { data: created, error: createError } = await admin.from("client_communications").insert(insert).select("*").single();
       if (createError?.code === "23505") {
@@ -107,7 +114,7 @@ export async function POST(request: Request) {
     if (communication.status === "Sent" || communication.provider_message_id) throw new UnconfirmedProviderStateError("This communication is marked Sent, but no matching durable Resend acceptance receipt exists. It was not sent again.");
 
     const content = renderEmail(messageBody);
-    const sent = await sendResendEmail({ recipientEmail, subject, ...content, ...sender, idempotencyKey: eventKey, attachments, invoiceDelivery: Boolean(contractorPdf) || (communicationType === "Invoice" && Boolean(links.invoiceId)) });
+    const sent = await sendResendEmail({ recipientEmail, subject, ...content, ...sender, contractorOperationsDelivery: operationsDelivery, idempotencyKey: eventKey, attachments, invoiceDelivery: Boolean(contractorPdf) || (communicationType === "Invoice" && Boolean(links.invoiceId)) });
     providerMessageId = confirmedProviderMessageId(sent.id);
     await persistProviderSubmission(admin, communicationId, eventKey, providerMessageId);
     const finalized = await finalize(admin, communicationId, providerMessageId, null);
@@ -234,7 +241,8 @@ function providerFailureMessage(cause: unknown) {
   return "Resend did not accept the email. Please retry after checking the provider configuration and sender domain.";
 }
 
-function assertSameRequest(row: ClientCommunication, expected: { recipientEmail: string; subject: string; messageBody: string; communicationType: CommunicationType; manifest: EmailAttachmentManifest[] } & Links) {
+function assertSameRequest(row: ClientCommunication, expected: { department?: string; recipientEmail: string; subject: string; messageBody: string; communicationType: CommunicationType; manifest: EmailAttachmentManifest[] } & Links) {
+  if (((row.metadata as Record<string, unknown> | null)?.manual_department ?? undefined) !== expected.department) throw new InputError("This request was already used with a different sender.", 409);
   if (row.provider !== "resend" || row.channel !== "Email" || row.direction !== "Outbound" || row.recipient_email?.toLowerCase() !== expected.recipientEmail || row.subject !== expected.subject || row.message_body !== expected.messageBody || row.communication_type !== expected.communicationType || row.client_id !== expected.clientId || row.property_id !== expected.propertyId || row.estimate_id !== expected.estimateId || row.proposal_id !== expected.proposalId || row.agreement_id !== expected.agreementId || row.invoice_id !== expected.invoiceId || !sameAttachmentManifest((row.metadata as Record<string, unknown> | null)?.attachment_manifest, expected.manifest)) throw new InputError("This request identifier was already used for different email content.", 409);
 }
 function text(value: unknown, label: string, max: number) { if (typeof value !== "string" || !value.trim() || value.trim().length > max) throw new InputError(`${label} is required and must be at most ${max} characters.`); return value.trim(); }

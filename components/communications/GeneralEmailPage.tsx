@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { manualDepartments, manualDepartment, EMAIL_SENDER_PROFILES } from "@/lib/email/senderProfiles";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { hasPermission } from "@/lib/auth/permissions";
 import { getClients } from "@/lib/services/clients";
@@ -17,6 +18,7 @@ export function GeneralEmailPage() {
   const [recipientMode, setRecipientMode] = useState<"client" | "new">("client");
   const [clientId, setClientId] = useState("");
   const [newEmail, setNewEmail] = useState("");
+  const [department, setDepartment] = useState("");
   const [subject, setSubject] = useState("");
   const [message, setMessage] = useState("");
   const [attachments, setAttachments] = useState<File[]>([]);
@@ -47,11 +49,11 @@ export function GeneralEmailPage() {
     try {
       const encodedAttachments = await encodeEmailFiles(attachments);
       await sendCommunicationsEmail({
-        requestId, recipientEmail, subject: subject.trim(), messageBody: message.trim(),
+        requestId, department: department || undefined, recipientEmail, subject: subject.trim(), messageBody: message.trim(),
         communicationType: "General", clientId: recipientMode === "client" ? clientId : null, attachments: encodedAttachments,
       });
       setSuccess(`Email sent to ${recipientEmail} through StudioScrubz.`);
-      setSubject(""); setMessage(""); setAttachments([]); setRequestId(crypto.randomUUID());
+      setDepartment(""); setSubject(""); setMessage(""); setAttachments([]); setRequestId(crypto.randomUUID());
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Email could not be sent.");
     } finally { setSending(false); }
@@ -59,8 +61,19 @@ export function GeneralEmailPage() {
 
   if (!permitted) return <section className="rounded-2xl bg-white p-6"><h1 className="text-xl font-bold text-[#143d1a]">General Email</h1><p className="mt-2 text-sm text-neutral-600">You do not have permission to send Communications email.</p></section>;
   return <main className="mx-auto w-full max-w-3xl space-y-6">
-    <header><p className="text-xs font-bold uppercase tracking-widest text-[#9a7a17]">Communications</p><h1 className="mt-1 text-2xl font-extrabold text-[#143d1a]">General Email</h1><p className="mt-2 text-sm text-neutral-600">Send a message to an existing client or a new email address. Sales messages are sent from your assigned StudioScrubz email.</p></header>
+    <header><p className="text-xs font-bold uppercase tracking-widest text-[#9a7a17]">Communications</p><h1 className="mt-1 text-2xl font-extrabold text-[#143d1a]">General Email</h1><p className="mt-2 text-sm text-neutral-600">Send a message to an existing client or a new email address. Replies go to the selected sender.</p></header>
     <form onSubmit={(event) => void send(event)} className="space-y-5 rounded-2xl border border-[#143d1a]/10 bg-white p-6 shadow-sm">
+      {profile && manualDepartment(profile.role, "General", "operations") && (
+        <label className="block space-y-2 text-sm font-semibold text-neutral-700">Send From
+          <select className="w-full min-w-0 rounded-lg border border-neutral-300 bg-white p-3 text-base"
+            value={department} disabled={sending} onChange={event => {
+              setDepartment(event.target.value); setRequestId(crypto.randomUUID()); setError(""); setSuccess("");
+            }}>
+            <option value="">My StudioScrubz email</option>
+            {manualDepartments.map(([key, label]) => <option key={key} value={key}>{label} — {EMAIL_SENDER_PROFILES[key].replyTo}</option>)}
+          </select>
+        </label>
+      )}
       <fieldset className="space-y-3"><legend className="text-sm font-bold text-[#143d1a]">Recipient</legend>
         <div className="flex flex-wrap gap-5 text-sm"><label className="flex items-center gap-2"><input type="radio" name="recipient-mode" checked={recipientMode === "client"} onChange={() => { setRecipientMode("client"); setError(""); setSuccess(""); }} /> Existing client</label><label className="flex items-center gap-2"><input type="radio" name="recipient-mode" checked={recipientMode === "new"} onChange={() => { setRecipientMode("new"); setError(""); setSuccess(""); }} /> New email address</label></div>
       </fieldset>
