@@ -592,7 +592,7 @@ export function ContractorManagement({view}: {view:ContractorView}){
     <button type="button" className={secondary} disabled={busy||!roseText.trim()} onClick={()=>{
      try{
         const parsed=parseRoseBooking(roseText,isBrava?"brava":isCleanFreaks?"clean-freaks":"rose");
-        setRosePreview({...parsed,scope:starbucksScope(submissionClient.name,parsed.propertyName,parsed.serviceType)??(!isBrava&&roseCatalog?contractorServiceScope(roseCatalog,parsed.serviceType)??parsed.scope:parsed.scope)});
+        setRosePreview({...parsed,scope:isCleanFreaks?parsed.scope:starbucksScope(submissionClient.name,parsed.propertyName,parsed.serviceType)??(!isBrava&&roseCatalog?contractorServiceScope(roseCatalog,parsed.serviceType)??parsed.scope:parsed.scope)});
         setError("");
       }
      catch(cause){setError(cause instanceof Error?cause.message:"The booking could not be read.");}
@@ -658,7 +658,7 @@ export function ContractorManagement({view}: {view:ContractorView}){
            const notes=previous&&(scope===previous||scope.startsWith(previous+"\n"))
             ?scope.slice(previous.length).trimStart():scope;
            setRosePreview({...rosePreview,serviceType:value,scope:[next,notes].filter(Boolean).join("\n")});
-          }else if(!isBrava&&key==="serviceType"&&roseCatalog){
+          }else if(!isBrava&&!isCleanFreaks&&key==="serviceType"&&roseCatalog){
            setRosePreview({...rosePreview,serviceType:value,scope:contractorServiceScope(roseCatalog,value)??value});
           }else if(key==="propertyName"||key==="serviceType"){
            const next={...rosePreview,[key]:value};
@@ -672,7 +672,7 @@ export function ContractorManagement({view}: {view:ContractorView}){
       {title==="Service and Add-Ons"&&<>
        {manualBrava&&selectedScopePropertyId&&scopeForManualService(rosePreview.serviceType)&&<p className="mt-3 text-sm font-semibold text-[#143d1a]">Scope loaded from an existing job at this location. Review before submitting.</p>}
        <label className="mt-3 block text-sm font-semibold">Scope and add-ons
-        <textarea required className={input} rows={manualBrava?12:3} value={manualBrava?rosePreview.scope:!isBrava&&roseCatalog?contractorServiceScope(roseCatalog,rosePreview.serviceType)??rosePreview.scope:rosePreview.scope} readOnly={!manualBrava&&Boolean(roseCatalog&&!isBrava)} onChange={event=>setRosePreview({...rosePreview,scope:event.target.value})}/>
+        <textarea required className={input} rows={manualBrava?12:3} value={manualBrava||isCleanFreaks?rosePreview.scope:!isBrava&&roseCatalog?contractorServiceScope(roseCatalog,rosePreview.serviceType)??rosePreview.scope:rosePreview.scope} readOnly={!manualBrava&&!isCleanFreaks&&Boolean(roseCatalog&&!isBrava)} onChange={event=>setRosePreview({...rosePreview,scope:event.target.value})}/>
        </label>
        {isBrava&&<label className="mt-3 block text-sm font-semibold">Instructions / access
         <textarea className={input} rows={2} value={rosePreview.access} onChange={event=>setRosePreview({...rosePreview,access:event.target.value})}/>
