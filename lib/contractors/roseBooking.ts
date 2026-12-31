@@ -22,13 +22,11 @@ export const cleanFreaksDispatchTemplate = `Customer:\n\nDate:\n\nTime:\n\nAddre
 export function parseRoseBooking(message: string, kind: "rose" | "brava" | "clean-freaks" = "rose") {
   const allLines = message.trim().split(/\r?\n/);
   const heading = allLines[0] ?? "";
-  const hasHeading = (kind === "brava" ? /^(?:BRAVA JOB ASSIGNED|BRAVA NEW BOOKING|BRAVA CREW REMINDER|(?:🚨\s*)?New BRAVA cleaning job)\b/i : /^Rose Company New Booking\b/i).test(heading);
-  if (!hasHeading && !/^Customer\s*:/i.test(heading)) {
-    throw new Error(kind === "brava"
-      ? "Paste a BRAVA dispatch or a booking beginning with Customer:."
-      : "Paste a Rose booking beginning with Customer:.");
+  const bravaHeading = kind === "brava" && /^(?:BRAVA JOB ASSIGNED|BRAVA NEW BOOKING|BRAVA CREW REMINDER|(?:🚨\s*)?New BRAVA cleaning job)\b/i.test(heading);
+  if (!bravaHeading && !/^Customer\s*:/i.test(heading)) {
+    throw new Error("Every contractor booking must begin with Customer: (BRAVA dispatch headings remain supported).");
   }
-  const lines = (hasHeading ? allLines.slice(1) : allLines).join("\n")
+  const lines = (bravaHeading ? allLines.slice(1) : allLines).join("\n")
     .replace(/^(\s*Bedrooms?\s*:[^\n]*?)[^\S\r\n]+(Bathrooms?\s*:)/gim, "$1\n$2").split("\n");
   const fields = new Map<string, string>();
   const addOnHeading = /^(?:add[- ]?ons|additional services)$/i;
