@@ -35,14 +35,28 @@ export function parseRoseBooking(message: string, kind: "rose" | "brava" | "clea
     .replace(/^(\s*Bedrooms?\s*:[^\n]*?)[^\S\r\n]+(Bathrooms?\s*:)/gim, "$1\n$2").split("\n");
   const fields = new Map<string, string>();
   const addOnHeading = /^(?:add[- ]?ons|additional services)$/i;
-  const bookingHeading = /^(?:customer name|customer|date|time|team|address|service|bedrooms?|bathrooms?|frequency|pets|price|instructions(?:\s*\/\s*access)?|access|notes)$/i;
+  const scopeHeading = /^(?:scope(?: of work)?|cleaning scope)$/i;
+  const bookingHeading = /^(?:customer name|customer|date|time|team|address|service|bedrooms?|bathrooms?|frequency|pets|price|payment amount|instructions(?:\\s*\\/\\s*access)?|access|notes|scope(?: of work)?|cleaning scope)$/i;
   let addOnKey: string | null = null;
+  let collectingScope = false;
+  const scopeLines: string[] = [];
   for (const line of lines) {
-    if (kind === "brava" && /^IMPORTANT\s*[-–—]\s*BRAVA CREW REQUIREMENTS$/i.test(line.trim())) break;
-    const field = line.match(/^\s*([^:]+):\s*(.*)$/);
+    if (kind === "brava" && /^IMPORTANT\\s*[-–—]\\s*BRAVA CREW REQUIREMENTS$/i.test(line.trim())) break;
+    const field = line.match(/^\\s*([^:]+):\\s*(.*)$/);
     const key = field?.[1].trim().toLowerCase();
+    if (collectingScope && (!field || !bookingHeading.test(key ?? ""))) {
+      if (line.trim()) scopeLines.push(line.trim());
+      continue;
+    }
+    if (field && key && scopeHeading.test(key)) {
+      collectingScope = true;
+      addOnKey = null;
+      if (field[2].trim()) scopeLines.push(field[2].trim());
+      continue;
+    }
+    collectingScope = false;
     if (kind === "brava" && addOnKey && (!key || !bookingHeading.test(key) && !addOnHeading.test(key))) {
-      const detail = line.trim().replace(/^[•*-]\s+/, "");
+      const detail = line.trim().replace(/^[•*-]\\s+/, "");
       if (detail) fields.set(addOnKey, [fields.get(addOnKey), detail].filter(Boolean).join(", "));
       continue;
     }
@@ -51,6 +65,7 @@ export function parseRoseBooking(message: string, kind: "rose" | "brava" | "clea
       addOnKey = kind === "brava" && addOnHeading.test(key) ? key : null;
     }
   }
+  if (scopeLines.length) fields.set("scope of work", scopeLines.join("\\n"));
   const read = (key: string) => fields.get(key) ?? "";
   const address = read("address").match(/^(.+),\s*([^,]+),\s*([a-z]{2})(?:[ ,]+(\d{5}(?:-\d{4})?))?$/i);
   const rawDate = read("date");
