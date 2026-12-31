@@ -17,7 +17,7 @@ Please ensure the cleaning team arrives 10 minutes early, wearing all-black atti
 
 Thank you for helping us maintain BRAVA's professional service standards!`;
 
-export const cleanFreaksDispatchTemplate = `Customer Name:\n\nDate:\n\nTime:\n\nAddress:\n\nService:\n\nFrequency:\n\nBedrooms:    Bathrooms:\n\nAdd-ons:\n\nInstructions / access:\n\nPayment Amount:`;
+export const cleanFreaksDispatchTemplate = `Customer Name:\n\nDate:\n\nTime:\n\nAddress:\n\nService:\n\nFrequency:\n\nBedrooms:    Bathrooms:\n\nAdd-ons:\n\nInstructions / access:\n\nScope of Work:\n\nPayment Amount:`;
 
 export function parseRoseBooking(message: string, kind: "rose" | "brava" | "clean-freaks" = "rose") {
   const allLines = message.trim().split(/\r?\n/);
