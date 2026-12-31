@@ -23,7 +23,7 @@ export function parseRoseBooking(message: string, kind: "rose" | "brava" | "clea
   const allLines = message.trim().split(/\r?\n/);
   const heading = allLines[0] ?? "";
   const bravaHeading = kind === "brava" && /^(?:BRAVA JOB ASSIGNED|BRAVA NEW BOOKING|BRAVA CREW REMINDER|(?:🚨\s*)?New BRAVA cleaning job)\b/i.test(heading);
-  if (!bravaHeading && !/^Customer\\s+Name\\s*:/i.test(heading)) {
+  if (!bravaHeading && !/^Customer\s+Name\s*:/i.test(heading)) {
     const validationMessage = kind === "clean-freaks"
       ? "Paste a Clean Freaks booking beginning with Customer Name:"
       : kind === "brava"
@@ -35,7 +35,7 @@ export function parseRoseBooking(message: string, kind: "rose" | "brava" | "clea
     .replace(/^(\s*Bedrooms?\s*:[^\n]*?)[^\S\r\n]+(Bathrooms?\s*:)/gim, "$1\n$2").split("\n");
   const fields = new Map<string, string>();
   const addOnHeading = /^(?:add[- ]?ons|additional services)$/i;
-  const bookingHeading = /^(?:customer name|customer|date|time|team|address|service|bedrooms?|bathrooms?|frequency|pets|price|instructions(?:\\s*\\/\\s*access)?|access|notes)$/i;
+  const bookingHeading = /^(?:customer name|customer|date|time|team|address|service|bedrooms?|bathrooms?|frequency|pets|price|instructions(?:\s*\/\s*access)?|access|notes)$/i;
   let addOnKey: string | null = null;
   for (const line of lines) {
     if (kind === "brava" && /^IMPORTANT\s*[-–—]\s*BRAVA CREW REQUIREMENTS$/i.test(line.trim())) break;
