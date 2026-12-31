@@ -24,7 +24,12 @@ export function parseRoseBooking(message: string, kind: "rose" | "brava" | "clea
   const heading = allLines[0] ?? "";
   const bravaHeading = kind === "brava" && /^(?:BRAVA JOB ASSIGNED|BRAVA NEW BOOKING|BRAVA CREW REMINDER|(?:🚨\s*)?New BRAVA cleaning job)\b/i.test(heading);
   if (!bravaHeading && !/^Customer\s*:/i.test(heading)) {
-    throw new Error("Every contractor booking must begin with Customer: (BRAVA dispatch headings remain supported).");
+    const validationMessage = kind === "clean-freaks"
+      ? "Paste a Clean Freaks booking beginning with Customer:."
+      : kind === "brava"
+        ? "Paste a BRAVA dispatch or a booking beginning with Customer:."
+        : "Paste a Rose booking beginning with Customer:.";
+    throw new Error(validationMessage);
   }
   const lines = (bravaHeading ? allLines.slice(1) : allLines).join("\n")
     .replace(/^(\s*Bedrooms?\s*:[^\n]*?)[^\S\r\n]+(Bathrooms?\s*:)/gim, "$1\n$2").split("\n");
