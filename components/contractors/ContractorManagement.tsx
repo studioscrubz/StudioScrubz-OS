@@ -592,7 +592,7 @@ export function ContractorManagement({view}: {view:ContractorView}){
     <button type="button" className={secondary} disabled={busy||!roseText.trim()} onClick={()=>{
      try{
         const parsed=parseRoseBooking(roseText,isBrava?"brava":isCleanFreaks?"clean-freaks":"rose");
-        setRosePreview({...parsed,scope:isCleanFreaks?parsed.scope:starbucksScope(submissionClient.name,parsed.propertyName,parsed.serviceType)??(!isBrava&&roseCatalog?contractorServiceScope(roseCatalog,parsed.serviceType)??parsed.scope:parsed.scope)});
+        setRosePreview({...parsed,scope:isCleanFreaks&&roseCatalog?contractorServiceScope(roseCatalog,parsed.serviceType)??parsed.scope:isCleanFreaks?parsed.scope:starbucksScope(submissionClient.name,parsed.propertyName,parsed.serviceType)??(!isBrava&&roseCatalog?contractorServiceScope(roseCatalog,parsed.serviceType)??parsed.scope:parsed.scope)});
         setError("");
       }
      catch(cause){setError(cause instanceof Error?cause.message:"The booking could not be read.");}
@@ -658,8 +658,8 @@ export function ContractorManagement({view}: {view:ContractorView}){
            const notes=previous&&(scope===previous||scope.startsWith(previous+"\n"))
             ?scope.slice(previous.length).trimStart():scope;
            setRosePreview({...rosePreview,serviceType:value,scope:[next,notes].filter(Boolean).join("\n")});
-          }else if(!isBrava&&!isCleanFreaks&&key==="serviceType"&&roseCatalog){
-           setRosePreview({...rosePreview,serviceType:value,scope:contractorServiceScope(roseCatalog,value)??value});
+          }else if(!isBrava&&key==="serviceType"&&roseCatalog){
+           setRosePreview({...rosePreview,serviceType:value,scope:contractorServiceScope(roseCatalog,value)??(isCleanFreaks?rosePreview.scope:value)});
           }else if(key==="propertyName"||key==="serviceType"){
            const next={...rosePreview,[key]:value};
            const previous=ljStorefrontScope(submissionClient.name,rosePreview.serviceType)??starbucksScope(submissionClient.name,rosePreview.propertyName,rosePreview.serviceType);
