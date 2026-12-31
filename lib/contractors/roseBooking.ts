@@ -25,17 +25,17 @@ export function parseRoseBooking(message: string, kind: "rose" | "brava" | "clea
   const bravaHeading = kind === "brava" && /^(?:BRAVA JOB ASSIGNED|BRAVA NEW BOOKING|BRAVA CREW REMINDER|(?:🚨\s*)?New BRAVA cleaning job)\b/i.test(heading);
   if (!bravaHeading && !/^Customer\s*:/i.test(heading)) {
     const validationMessage = kind === "clean-freaks"
-      ? "Paste a Clean Freaks booking beginning with Customer:"
+      ? "Paste a Clean Freaks booking beginning with Customer Name:"
       : kind === "brava"
-        ? "Paste a BRAVA dispatch or a booking beginning with Customer:."
-        : "Paste a Rose booking beginning with Customer:";
+        ? "Paste a BRAVA dispatch or a booking beginning with Customer Name:."
+        : "Paste a Rose booking beginning with Customer Name:";
     throw new Error(validationMessage);
   }
   const lines = (bravaHeading ? allLines.slice(1) : allLines).join("\n")
     .replace(/^(\s*Bedrooms?\s*:[^\n]*?)[^\S\r\n]+(Bathrooms?\s*:)/gim, "$1\n$2").split("\n");
   const fields = new Map<string, string>();
   const addOnHeading = /^(?:add[- ]?ons|additional services)$/i;
-  const bookingHeading = /^(?:customer|date|time|team|address|service|bedrooms?|bathrooms?|frequency|pets|price|instructions(?:\s*\/\s*access)?|access|notes)$/i;
+  const bookingHeading = /^(?:customer(?:\\s+name)?|date|time|team|address|service|bedrooms?|bathrooms?|frequency|pets|price|instructions(?:\s*\/\s*access)?|access|notes)$/i;
   let addOnKey: string | null = null;
   for (const line of lines) {
     if (kind === "brava" && /^IMPORTANT\s*[-–—]\s*BRAVA CREW REQUIREMENTS$/i.test(line.trim())) break;
@@ -68,7 +68,7 @@ export function parseRoseBooking(message: string, kind: "rose" | "brava" | "clea
   const addOns = read("add-ons") || (kind === "brava" ? read("add ons") || read("addons") || read("additional services") : "");
   const streetParts = address?.[1].split(",").map(part => part.trim()) ?? [];
   return {
-    propertyName: read("customer"),
+    propertyName: read("customer name") || read("customer"),
     address: streetParts.shift() ?? read("address"),
     addressLine2: streetParts.join(", "),
     city: address?.[2].trim() ?? "",
