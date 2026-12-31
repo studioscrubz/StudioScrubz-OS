@@ -99,8 +99,8 @@ export function parseRoseBooking(message: string, kind: "rose" | "brava" | "clea
     addOns,
     access: read("instructions / access") || read("instructions/access"),
     amount: kind !== "brava" && /^\d+(\.\d{1,2})?$/.test(price) ? price : "",
-    scope: [read("scope of work") || read("cleaning scope"), kind === "brava" ? bravaScopeHeading(read("service")) : read("service"), read("frequency") && \`Frequency: \${read("frequency")}\`,
-      addOns && \`Add-ons: \${addOns}\`].filter(Boolean).join("\n\n"),
+    scope: [read("scope of work") || read("cleaning scope"), kind === "brava" ? bravaScopeHeading(read("service")) : read("service"), read("frequency") && `Frequency: \${read("frequency")}`,
+      addOns && `Add-ons: \${addOns}`].filter(Boolean).join("\n\n"),
     estimatedHours: "",
   };
 }
