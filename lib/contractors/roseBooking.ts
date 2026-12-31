@@ -26,7 +26,9 @@ export function parseRoseBooking(message: string, kind: "rose" | "brava" | "clea
   if (!hasHeading && !/^Customer\s*:/i.test(heading)) {
     throw new Error(kind === "brava"
       ? "Paste a BRAVA dispatch or a booking beginning with Customer:."
-      : "Paste a Rose booking beginning with Customer:.");
+      : kind === "clean-freaks"
+        ? "Paste a Clean Freaks booking beginning with Customer:."
+        : "Paste a Rose booking beginning with Customer:.");
   }
   const lines = (hasHeading ? allLines.slice(1) : allLines).join("\n")
     .replace(/^(\s*Bedrooms?\s*:[^\n]*?)[^\S\r\n]+(Bathrooms?\s*:)/gim, "$1\n$2").split("\n");
