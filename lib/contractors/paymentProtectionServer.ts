@@ -17,7 +17,7 @@ export async function paymentProtection(ctx:ContractorContext,companyId:string){
  // Other contractors retain the signed-agreement requirement; all companies remain subject to manual holds and overdue-invoice protection.
  const agreementRequired=!["brava","rose"].includes(bookingClientKind(company.data.name)??"");
  const missingSignature=agreementRequired&&!agreement.data?.partner_signed_at;
- const blocked=Boolean(control.data?.manual_hold)||(!exception&&(missingSignature||overdue.length>0));
+ const blocked=!exception&&(Boolean(control.data?.manual_hold)||missingSignature||overdue.length>0);
  return {company:company.data,agreement:agreement.data,control:control.data,overdue,blocked,exception,agreementRequired};
 }
 export async function requirePaymentProtection(ctx:ContractorContext,companyId:string){
