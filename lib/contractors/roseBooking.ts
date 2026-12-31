@@ -25,10 +25,10 @@ export function parseRoseBooking(message: string, kind: "rose" | "brava" | "clea
   const bravaHeading = kind === "brava" && /^(?:BRAVA JOB ASSIGNED|BRAVA NEW BOOKING|BRAVA CREW REMINDER|(?:🚨\s*)?New BRAVA cleaning job)\b/i.test(heading);
   if (!bravaHeading && !/^Customer\s*:/i.test(heading)) {
     const validationMessage = kind === "clean-freaks"
-      ? "Paste a Clean Freaks booking beginning with Customer:."
+      ? "Paste a Clean Freaks booking beginning with Customer:"
       : kind === "brava"
         ? "Paste a BRAVA dispatch or a booking beginning with Customer:."
-        : "Paste a Rose booking beginning with Customer:.";
+        : "Paste a Rose booking beginning with Customer:";
     throw new Error(validationMessage);
   }
   const lines = (bravaHeading ? allLines.slice(1) : allLines).join("\n")
