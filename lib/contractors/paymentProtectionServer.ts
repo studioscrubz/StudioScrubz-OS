@@ -13,9 +13,9 @@ export async function paymentProtection(ctx:ContractorContext,companyId:string){
  if(invoices.error)throw invoices.error;
  const overdue=invoices.data??[];
  const exception=Boolean(control.data?.exception_until&&new Date(control.data.exception_until)>new Date());
- // Rose Company and Brava may create and receive new assignments without a signed payment agreement.
- // Other contractors retain the signed-agreement requirement; all companies remain subject to manual holds and overdue-invoice protection.
- const agreementRequired=!["brava","rose"].includes(bookingClientKind(company.data.name)??"");
+ // Rose Company, Brava, and The Clean Freaks may schedule new assignments without a signed payment agreement.
+ // All companies remain subject to manual holds and overdue-invoice protection.
+ const agreementRequired=!["brava","rose","clean-freaks"].includes(bookingClientKind(company.data.name)??"");
  const missingSignature=agreementRequired&&!agreement.data?.partner_signed_at;
  const blocked=Boolean(control.data?.manual_hold)||(!exception&&(missingSignature||overdue.length>0));
  return {company:company.data,agreement:agreement.data,control:control.data,overdue,blocked,exception,agreementRequired};
